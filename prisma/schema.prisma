@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Offer {
+  id                 String       @id @default(cuid())
+  referenceCode      String       @unique
+  title              String
+  publicationDate    DateTime     @default(now())
+  validityText       String       @default("14 days from date of issue")
+  originCountry      String
+  destinations       String       // JSON string array
+  customDestination  String?
+  incoterms          String       // JSON string array
+  fcaRefineries      String       // JSON string array
+  cifProcedures      String       // JSON string array
+  fobExwPaymentTerms String?
+  quantityMinKg      Float
+  quantityMaxKg      Float
+  purityRange        String
+  pricingBasis       String
+  showPriceToBuyer   Boolean      @default(false)
+
+  // Confidential seller information — never exposed in buyer responses or PDFs unless explicitly whitelisted
+  sellerName         String
+  sellerContactName  String?
+  sellerPhone        String?
+  sellerEmail        String?
+  sellerAddress      String?
+  sellerNotes        String?
+  publishSellerName  Boolean      @default(false)
+
+  description        String
+  termsAndConditions String
+  documentation      String       // JSON string array
+  status             String       @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  bestMatchedLeads   Lead[]       @relation("BestMatchedOffer")
+  matchScores        MatchScore[]
+
+  @@index([status])
+  @@index([originCountry])
+}
+
+model Lead {
+  id                 String       @id @default(cuid())
+  buyerName          String
+  buyerCompany       String
+  buyerEmail         String
+  buyerPhone         String
+
+  destination        String
+  customDestination  String?
+  originCountry      String
+  incoterm           String
+  fcaRefinery        String?
+  cifProcedure       String?
+  fobExwPaymentPref  String?
+
+  quantityKg         Float?
+  priceBasisNote     String?
+  purityExpectation  String?
+  timeline           String?
+  remarks            String?
+
+  bestMatchScore     Int          @default(0)
+  isUnmatched        Boolean      @default(false)
+  bestOfferId        String?
+  bestOffer          Offer?       @relation("BestMatchedOffer", fields: [bestOfferId], references: [id], onDelete: SetNull)
+
+  matchScores        MatchScore[]
+  createdAt          DateTime     @default(now())
+
+  @@index([isUnmatched])
+  @@index([createdAt])
+}
+
+model MatchScore {
+  id               String   @id @default(cuid())
+  leadId           String
+  offerId          String
+  score            Int
+  originScore      Int
+  destinationScore Int
+  incotermScore    Int
+  procedureScore   Int
+  quantityBonus    Int      @default(0)
+  isMatch          Boolean  @default(false)
+
+  lead             Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  offer            Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now())
+
+  @@unique([leadId, offerId])
+  @@index([offerId])
+  @@index([score])
+}
+
+model Refinery {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  country   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}

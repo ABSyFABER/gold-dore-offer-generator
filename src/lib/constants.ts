@@ -1,0 +1,160 @@
+export const DESTINATIONS = [
+  "UAE",
+  "EU",
+  "Hong Kong",
+  "Singapore",
+  "USA",
+  "Other",
+] as const;
+
+export type Destination = (typeof DESTINATIONS)[number];
+
+export const ORIGIN_COUNTRIES = [
+  "Uganda",
+  "Kenya",
+  "Ghana",
+  "Sierra Leone",
+  "Liberia",
+  "Mali",
+  "Ivory Coast",
+  "Tanzania",
+  "Zambia",
+  "DR Congo",
+] as const;
+
+export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number];
+
+export const INCOTERMS = [
+  {
+    code: "FOB",
+    label: "FOB — Free on Board",
+    shortLabel: "Free on Board",
+    description:
+      "Seller clears gold for export and delivers to the designated international airport or departure hub at origin.",
+  },
+  {
+    code: "FCA",
+    label: "FCA — Cash and Carry after testing at a refinery",
+    shortLabel: "Cash & Carry (Refinery Assay)",
+    description:
+      "Consignment is tested at an approved refinery; buyer inspects assay results and settles payment prior to title transfer.",
+  },
+  {
+    code: "EXW",
+    label: "EXW — Test and Pay at the seller's location",
+    shortLabel: "Test & Pay (Seller Location)",
+    description:
+      "Buyer inspects and conducts testing at the seller's licensed facility or local assay office before payment and export.",
+  },
+  {
+    code: "CIF",
+    label: "CIF — Cost, Insurance and Freight",
+    shortLabel: "Cost, Insurance & Freight",
+    description:
+      "Seller manages export, air freight, and transit insurance to the buyer's destination airport under an agreed financial procedure.",
+  },
+] as const;
+
+export type IncotermCode = (typeof INCOTERMS)[number]["code"];
+
+export const CIF_PROCEDURES = [
+  {
+    code: "SBLC_DLC_BLOCKED_FUNDS",
+    label: "SBLC / DLC / Blocked Funds",
+    shortLabel: "SBLC / DLC / Blocked Funds",
+    description:
+      "Consignment backed by a Standby Letter of Credit, Documentary Letter of Credit, or bank-confirmed Blocked Funds instrument.",
+  },
+  {
+    code: "POF",
+    label: "POF — Proof of Funds (BCL, or USDT Handshake)",
+    shortLabel: "POF (BCL / USDT Handshake)",
+    description:
+      "Buyer verifies financial capacity via Bank Comfort Letter (BCL) or verified USDT Handshake prior to export dispatch.",
+  },
+  {
+    code: "COLLATERAL",
+    label: "Collateral Procedure",
+    shortLabel: "Collateral Procedure (Single/Dual Custody)",
+    description:
+      "Buyer advances export/logistics fees; the advance is secured by collateralized gold of equal value, held in single or dual custody.",
+  },
+  {
+    code: "TEN_NINETY",
+    label: "10/90 Procedure",
+    shortLabel: "10/90 Procedure",
+    description:
+      "Seller sells 10% of the consignment via Cash and Carry or Test and Pay and uses that revenue to deliver the remaining 90% DAP to the buyer's destination; buyer pays after final assay at the refinery of their choice.",
+  },
+] as const;
+
+export type CifProcedureCode = (typeof CIF_PROCEDURES)[number]["code"];
+
+export const FOB_EXW_PAYMENT_OPTIONS = [
+  "Standard (Compatible with Offer Terms)",
+  "TT / MT103 Wire after Final Assay",
+  "Cash / Instant Wire at Refinery",
+  "USDT / Escrow Settlement after Assay",
+] as const;
+
+export const DOCUMENTATION_OPTIONS = [
+  "Certificate of Origin",
+  "Export Permit / Ministry Clearance",
+  "Independent Assay Report",
+  "Customs Declaration & Air Waybill",
+  "Mining / Dealer License Reference",
+  "Non-Criminal Origin & Tax Clearance",
+  "Ownership & Packing List",
+] as const;
+
+export const OFFER_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+
+export const MATCH_THRESHOLD = 75;
+
+export const DEFAULT_BOOKING_URL =
+  process.env.NEXT_PUBLIC_BOOKING_URL ||
+  "https://calendar.app.google/RqKCxg4WwThiYmhk7";
+
+export const DEFAULT_REFINERIES = [
+  { name: "Emirates Gold", country: "UAE" },
+  { name: "Kaloti Precious Metals", country: "UAE" },
+  { name: "Al Etihad Gold", country: "UAE" },
+  { name: "Nadir Metal Rafineri", country: "Turkey / UAE" },
+  { name: "Sam Precious Metals", country: "UAE" },
+  { name: "Gold Coast Refinery", country: "Ghana" },
+  { name: "Sahara Royal Gold Refinery", country: "Ghana" },
+  { name: "African Gold Refinery (AGR)", country: "Uganda" },
+  { name: "Rand Refinery", country: "South Africa" },
+  { name: "Valcambi Suisse", country: "Switzerland (EU/Europe)" },
+  { name: "Metalor Technologies", country: "Switzerland / Hong Kong / Singapore" },
+  { name: "Argor-Heraeus", country: "Switzerland / EU" },
+] as const;
+
+export function getIncotermLabel(code: string): string {
+  const item = INCOTERMS.find((i) => i.code === code);
+  return item ? item.label : code;
+}
+
+export function getCifProcedureLabel(code: string): string {
+  const item = CIF_PROCEDURES.find((p) => p.code === code);
+  return item ? item.label : code;
+}
+
+export function getCifProcedureShortLabel(code: string): string {
+  const item = CIF_PROCEDURES.find((p) => p.code === code);
+  return item ? item.shortLabel : code;
+}
+
+export function safeJsonParseArray(value: string | string[] | null | undefined): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}

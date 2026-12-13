@@ -1,0 +1,395 @@
+import { MATCH_THRESHOLD } from "./constants";
+
+export interface MatchableOffer {
+  id: string;
+  referenceCode: string;
+  title: string;
+  publicationDate: Date | string;
+  originCountry: string;
+  destinations: string[];
+  customDestination?: string | null;
+  incoterms: string[];
+  fcaRefineries: string[];
+  cifProcedures: string[];
+  fobExwPaymentTerms?: string | null;
+  quantityMinKg: number;
+  quantityMaxKg: number;
+  status: string;
+}
+
+export interface BuyerRequirement {
+  destination: string;
+  customDestination?: string | null;
+  originCountry: string;
+  incoterm: string;
+  fcaRefinery?: string | null;
+  cifProcedure?: string | null;
+  fobExwPaymentPref?: string | null;
+  quantityKg?: number | null;
+  priceBasisNote?: string | null;
+  purityExpectation?: string | null;
+  timeline?: string | null;
+  remarks?: string | null;
+}
+
+export interface ScoreBreakdown {
+  originScore: number; // max 25
+  destinationScore: number; // max 25
+  incotermScore: number; // max 30
+  procedureScore: number; // max 20
+  baseScore: number; // max 100
+  quantityBonus: number; // tiebreaker bonus (0 or 3), total capped at 100
+  inQuantityRange: boolean;
+  matchedIncoterm: string | null;
+  score: number; // 0..100
+  isMatch: boolean; // score >= 75
+  reasons: string[];
+}
+
+export interface OfferMatchResult<T extends MatchableOffer = MatchableOffer> {
+  offer: T;
+  breakdown: ScoreBreakdown;
+}
+
+export interface EvaluationSummary<T extends MatchableOffer = MatchableOffer> {
+  isMatched: boolean;
+  bestScore: number;
+  bestMatch: OfferMatchResult<T> | null;
+  qualifiedMatches: OfferMatchResult<T>[];
+  alternatives: OfferMatchResult<T>[];
+  allScores: OfferMatchResult<T>[];
+}
+
+const QUANTITY_TIEBREAKER_BONUS = 3;
+
+const PARTIAL_INCOTERM_SCORES: Record<string, Record<string, number>> = {
+  FCA: { EXW: 15, FOB: 10, CIF: 5 },
+  EXW: { FCA: 15, FOB: 10, CIF: 0 },
+  FOB: { CIF: 15, FCA: 10, EXW: 10 },
+  CIF: { FOB: 15, FCA: 5, EXW: 0 },
+};
+
+function normalize(value: string | null | undefined): string {
+  return (value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function tokenize(value: string | null | undefined): string[] {
+  return normalize(value)
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 2);
+}
+
+function scoreOrigin(buyerOrigin: string, offerOrigin: string): { score: number; reason: string } {
+  if (normalize(buyerOrigin) === normalize(offerOrigin)) {
+    return { score: 25, reason: `Exact origin country match (${offerOrigin})` };
+  }
+  return { score: 0, reason: `Origin differs (offer: ${offerOrigin})` };
+}
+
+function scoreDestination(
+  buyerDest: string,
+  buyerCustomDest: string | null | undefined,
+  offerDests: string[],
+  offerCustomDest: string | null | undefined
+): { score: number; reason: string } {
+  const normalizedOfferDests = offerDests.map(normalize);
+  const normBuyerDest = normalize(buyerDest);
+
+  if (normBuyerDest !== "other") {
+    if (normalizedOfferDests.includes(normBuyerDest)) {
+      return { score: 25, reason: `Approved delivery destination (${buyerDest})` };
+    }
+    return { score: 0, reason: `Destination ${buyerDest} not listed on offer` };
+  }
+
+  // Buyer selected "Other"
+  const normBuyerCustom = normalize(buyerCustomDest);
+  const normOfferCustom = normalize(offerCustomDest);
+
+  if (normalizedOfferDests.includes("other")) {
+    if (!normOfferCustom || !normBuyerCustom) {
+      return { score: 25, reason: "Offer supports custom destinations" };
+    }
+    if (
+      normOfferCustom.includes(normBuyerCustom) ||
+      normBuyerCustom.includes(normOfferCustom)
+    ) {
+      return { score: 25, reason: `Custom destination match (${buyerCustomDest})` };
+    }
+    return { score: 15, reason: "Offer accepts custom destinations (subject to confirmation)" };
+  }
+
+  // Check if buyer typed a country/hub inside Other that appears in offer's customDestination
+  if (normBuyerCustom && normOfferCustom && normOfferCustom.includes(normBuyerCustom)) {
+    return { score: 25, reason: `Custom destination match (${buyerCustomDest})` };
+  }
+
+  return { score: 0, reason: "Custom destination not listed on offer" };
+}
+
+function scoreIncoterm(
+  buyerIncoterm: string,
+  offerIncoterms: string[]
+): { score: number; matchedIncoterm: string | null; exact: boolean; reason: string } {
+  const normBuyer = buyerIncoterm.trim().toUpperCase();
+  const normalizedOfferTerms = offerIncoterms.map((t) => t.trim().toUpperCase());
+
+  if (normalizedOfferTerms.includes(normBuyer)) {
+    return {
+      score: 30,
+      matchedIncoterm: normBuyer,
+      exact: true,
+      reason: `Exact incoterm match (${normBuyer})`,
+    };
+  }
+
+  // Multi-incoterm partial match: find closest supported incoterm
+  let bestPartial = 0;
+  let closestTerm: string | null = null;
+  const fallbackMap = PARTIAL_INCOTERM_SCORES[normBuyer] ?? {};
+
+  for (const term of normalizedOfferTerms) {
+    const partial = fallbackMap[term] ?? 0;
+    if (partial > bestPartial) {
+      bestPartial = partial;
+      closestTerm = term;
+    }
+  }
+
+  if (bestPartial > 0 && closestTerm) {
+    return {
+      score: bestPartial,
+      matchedIncoterm: closestTerm,
+      exact: false,
+      reason: `Partial incoterm compatibility (requested ${normBuyer}, offer supports ${closestTerm})`,
+    };
+  }
+
+  return {
+    score: 0,
+    matchedIncoterm: null,
+    exact: false,
+    reason: `Incoterm ${normBuyer} not supported by offer`,
+  };
+}
+
+function scoreProcedure(
+  req: BuyerRequirement,
+  offer: MatchableOffer,
+  exactIncotermMatch: boolean
+): { score: number; reason: string } {
+  if (!exactIncotermMatch) {
+    return {
+      score: 0,
+      reason: "Procedure detail requires matching incoterm",
+    };
+  }
+
+  const term = req.incoterm.trim().toUpperCase();
+
+  if (term === "FCA") {
+    const requestedRefinery = normalize(req.fcaRefinery);
+    if (!requestedRefinery) {
+      return { score: 0, reason: "No FCA refinery specified" };
+    }
+
+    const offerRefs = offer.fcaRefineries.map(normalize).filter(Boolean);
+    if (offerRefs.length === 0) {
+      return { score: 0, reason: "Offer lists no accepted FCA refineries" };
+    }
+
+    const exactOrSubMatch = offerRefs.some(
+      (r) =>
+        r === requestedRefinery ||
+        r.includes(requestedRefinery) ||
+        requestedRefinery.includes(r)
+    );
+    if (exactOrSubMatch) {
+      return { score: 20, reason: `Accepted FCA refinery match (${req.fcaRefinery})` };
+    }
+
+    const allowsFlexible = offerRefs.some(
+      (r) => r.includes("any") || r.includes("flexible") || r.includes("buyer choice")
+    );
+    if (allowsFlexible) {
+      return { score: 15, reason: "Offer allows flexible refinery selection" };
+    }
+
+    return {
+      score: 0,
+      reason: `Refinery "${req.fcaRefinery}" is not listed among offer's accepted refineries`,
+    };
+  }
+
+  if (term === "CIF") {
+    const requestedProc = (req.cifProcedure ?? "").trim().toUpperCase();
+    if (!requestedProc) {
+      return { score: 0, reason: "No CIF procedure specified" };
+    }
+
+    const offerProcs = offer.cifProcedures.map((p) => p.trim().toUpperCase());
+    if (offerProcs.includes(requestedProc)) {
+      return { score: 20, reason: `Supported CIF procedure match (${requestedProc})` };
+    }
+
+    return { score: 0, reason: `CIF procedure ${requestedProc} not supported on offer` };
+  }
+
+  // FOB or EXW
+  const buyerPref = normalize(req.fobExwPaymentPref);
+  const offerTerms = normalize(offer.fobExwPaymentTerms);
+
+  if (
+    !buyerPref ||
+    buyerPref.startsWith("standard") ||
+    buyerPref.includes("compatible with offer")
+  ) {
+    return {
+      score: 20,
+      reason: offer.fobExwPaymentTerms
+        ? `Compatible with offer payment terms (${offer.fobExwPaymentTerms})`
+        : `Compatible with standard ${term} payment terms`,
+    };
+  }
+
+  if (!offerTerms) {
+    return {
+      score: 10,
+      reason: `Offer ${term} payment terms confirmed during consultation`,
+    };
+  }
+
+  const paymentKeywords = [
+    "tt",
+    "mt103",
+    "wire",
+    "cash",
+    "usdt",
+    "escrow",
+    "assay",
+    "refinery",
+    "bank",
+    "trust",
+    "instant",
+  ];
+  const buyerTokens = new Set(tokenize(buyerPref));
+  const offerTokens = new Set(tokenize(offerTerms));
+  const sharedKeyword = paymentKeywords.some((kw) => buyerTokens.has(kw) && offerTokens.has(kw));
+
+  if (sharedKeyword) {
+    return {
+      score: 20,
+      reason: `Payment terms compatible (${offer.fobExwPaymentTerms})`,
+    };
+  }
+
+  return {
+    score: 10,
+    reason: `Offer payment terms differ slightly (${offer.fobExwPaymentTerms})`,
+  };
+}
+
+/**
+ * Scores a single offer against a buyer's requirement using the transparent weighted model:
+ * - Origin country: 25 pts (exact)
+ * - Destination: 25 pts (exact)
+ * - Incoterm: 30 pts (exact; partial for closest compatible multi-incoterm)
+ * - Procedure detail: 20 pts (FCA refinery / CIF procedure / FOB-EXW payment terms)
+ * - Quantity within [min, max]: +3 tiebreaker bonus, total score capped at 100
+ */
+export function scoreOffer(
+  req: BuyerRequirement,
+  offer: MatchableOffer
+): ScoreBreakdown {
+  const origin = scoreOrigin(req.originCountry, offer.originCountry);
+  const dest = scoreDestination(
+    req.destination,
+    req.customDestination,
+    offer.destinations,
+    offer.customDestination
+  );
+  const incoterm = scoreIncoterm(req.incoterm, offer.incoterms);
+  const procedure = scoreProcedure(req, offer, incoterm.exact);
+
+  const baseScore = origin.score + dest.score + incoterm.score + procedure.score;
+
+  const qty = req.quantityKg;
+  const inQuantityRange =
+    typeof qty === "number" &&
+    Number.isFinite(qty) &&
+    qty > 0 &&
+    qty >= offer.quantityMinKg &&
+    qty <= offer.quantityMaxKg;
+
+  const quantityBonus = inQuantityRange ? QUANTITY_TIEBREAKER_BONUS : 0;
+  const score = Math.min(100, baseScore + quantityBonus);
+  const isMatch = score >= MATCH_THRESHOLD;
+
+  const reasons = [origin.reason, dest.reason, incoterm.reason, procedure.reason];
+  if (inQuantityRange) {
+    reasons.push(
+      `Requested quantity (${qty} kg) fits within offer range (${offer.quantityMinKg}–${offer.quantityMaxKg} kg)`
+    );
+  }
+
+  return {
+    originScore: origin.score,
+    destinationScore: dest.score,
+    incotermScore: incoterm.score,
+    procedureScore: procedure.score,
+    baseScore,
+    quantityBonus,
+    inQuantityRange,
+    matchedIncoterm: incoterm.matchedIncoterm,
+    score,
+    isMatch,
+    reasons,
+  };
+}
+
+/**
+ * Evaluates all published offers against a buyer requirement, returning the best match,
+ * top 1–3 qualified alternatives (>= 75%), and full score list.
+ */
+export function evaluateBuyerRequirements<T extends MatchableOffer>(
+  req: BuyerRequirement,
+  offers: T[]
+): EvaluationSummary<T> {
+  const publishedOffers = offers.filter((o) => o.status === "PUBLISHED");
+
+  const scored: OfferMatchResult<T>[] = publishedOffers
+    .map((offer) => ({
+      offer,
+      breakdown: scoreOffer(req, offer),
+    }))
+    .sort((a, b) => {
+      if (b.breakdown.score !== a.breakdown.score) {
+        return b.breakdown.score - a.breakdown.score;
+      }
+      if (a.breakdown.inQuantityRange !== b.breakdown.inQuantityRange) {
+        return a.breakdown.inQuantityRange ? -1 : 1;
+      }
+      if (b.breakdown.baseScore !== a.breakdown.baseScore) {
+        return b.breakdown.baseScore - a.breakdown.baseScore;
+      }
+      const dateA = new Date(a.offer.publicationDate).getTime();
+      const dateB = new Date(b.offer.publicationDate).getTime();
+      return dateB - dateA;
+    });
+
+  const qualifiedMatches = scored.filter((item) => item.breakdown.isMatch);
+  const bestMatch = scored[0] ?? null;
+  const bestScore = bestMatch ? bestMatch.breakdown.score : 0;
+  const isMatched = bestScore >= MATCH_THRESHOLD;
+  const alternatives = qualifiedMatches.slice(1, 4);
+
+  return {
+    isMatched,
+    bestScore,
+    bestMatch: isMatched ? bestMatch : null,
+    qualifiedMatches,
+    alternatives,
+    allScores: scored,
+  };
+}

@@ -1,26 +1,210 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --navy-900: #0A1628;      /* primary background (from FABER logo) */
+  --navy-800: #0A192F;      /* secondary panels/cards (Taskforce navy) */
+  --gold-primary: #C5A059;  /* primary gold (FABER) */
+  --gold-accent: #D4AF37;   /* brighter gold (Taskforce) */
+  --gold-light: #E6C888;    /* highlights, hover states */
+  --gold-eye: #FFD700;      /* rare glow accent only */
+  --ink-dark: #1B0F2E;      /* deep plum-black for subtle gradients */
+  --text-on-navy: #F5EDD8;  /* warm off-white for body text on navy */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-gold-primary: var(--gold-primary);
+  --color-gold-accent: var(--gold-accent);
+  --color-gold-light: var(--gold-light);
+  --color-gold-eye: var(--gold-eye);
+  --color-ink-dark: var(--ink-dark);
+  --color-text-on-navy: var(--text-on-navy);
+
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-montserrat), system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  background-color: var(--navy-900);
+  color: var(--text-on-navy);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--navy-900);
+  background-image:
+    radial-gradient(
+      900px circle at 50% -140px,
+      rgba(197, 160, 89, 0.13),
+      rgba(27, 15, 46, 0.14) 45%,
+      transparent 75%
+    ),
+    linear-gradient(180deg, #0A1628 0%, #081222 60%, #0A1628 100%);
+  color: var(--text-on-navy);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+}
+
+/* Typography helpers */
+.font-heading {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+.font-label {
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+/* Brand surfaces */
+.faber-panel {
+  background: linear-gradient(
+    165deg,
+    rgba(13, 28, 52, 0.94) 0%,
+    rgba(10, 25, 47, 0.98) 100%
+  );
+  border: 1px solid rgba(197, 160, 89, 0.36);
+  box-shadow:
+    0 20px 50px -24px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(230, 200, 136, 0.08);
+}
+
+.faber-card {
+  background-color: rgba(10, 25, 47, 0.85);
+  border: 1px solid rgba(197, 160, 89, 0.32);
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 180ms ease,
+    box-shadow 200ms ease;
+}
+
+.faber-card:hover {
+  border-color: rgba(212, 175, 55, 0.65);
+  background-color: rgba(14, 33, 61, 0.92);
+}
+
+.faber-card-selected {
+  background: linear-gradient(
+    155deg,
+    rgba(197, 160, 89, 0.18) 0%,
+    rgba(10, 25, 47, 0.95) 70%
+  );
+  border-color: var(--gold-accent);
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.45),
+    0 12px 30px -16px rgba(212, 175, 55, 0.38);
+}
+
+/* Hero radial seal halo */
+.hero-seal-glow {
+  background: radial-gradient(
+    circle at center,
+    rgba(212, 175, 55, 0.16) 0%,
+    rgba(197, 160, 89, 0.06) 38%,
+    rgba(27, 15, 46, 0.08) 60%,
+    transparent 74%
+  );
+}
+
+/* Gold metallic CTA buttons */
+.btn-gold-primary {
+  background: linear-gradient(135deg, #D4AF37 0%, #C5A059 52%, #E6C888 100%);
+  color: #0A1628;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgba(230, 200, 136, 0.85);
+  box-shadow: 0 10px 26px -10px rgba(212, 175, 55, 0.55);
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+}
+
+.btn-gold-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -10px rgba(212, 175, 55, 0.72);
+}
+
+.btn-gold-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-gold-outline {
+  background-color: rgba(10, 25, 47, 0.65);
+  color: var(--gold-light);
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgba(197, 160, 89, 0.65);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.btn-gold-outline:hover:not(:disabled) {
+  background-color: rgba(197, 160, 89, 0.14);
+  border-color: var(--gold-accent);
+  color: #FFF7E4;
+  transform: translateY(-1px);
+}
+
+/* Styled form controls */
+.faber-input {
+  background-color: rgba(7, 17, 34, 0.9);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  color: var(--text-on-navy);
+  border-radius: 0.5rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.faber-input::placeholder {
+  color: rgba(245, 237, 216, 0.42);
+}
+
+.faber-input:focus {
+  outline: none;
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.22);
+}
+
+.faber-input option {
+  background-color: #0A1628;
+  color: #F5EDD8;
+}
+
+/* Wizard step enter transition */
+@keyframes stepReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-step-reveal {
+  animation: stepReveal 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle gold divider */
+.gold-rule {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(197, 160, 89, 0.55) 25%,
+    rgba(230, 200, 136, 0.75) 50%,
+    rgba(197, 160, 89, 0.55) 75%,
+    transparent 100%
+  );
 }

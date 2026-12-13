@@ -1,0 +1,120 @@
+import { NextRequest, NextResponse } from "next/server";
+import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+import { createLeadWithScores, listPublishedOffers } from "@/lib/db";
+import { evaluateBuyerRequirements } from "@/lib/matching";
+import { toPublicOffer } from "@/lib/offers";
+import {
+  buyerSubmissionSchema,
+  sanitizeOptionalText,
+  sanitizeText,
+} from "@/lib/validation";
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const parsed = buyerSubmissionSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Please check your inputs and complete all required fields.",
+          issues: parsed.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        },
+        { status: 400 }
+      );
+    }
+
+    const data = parsed.data;
+    const sanitized = {
+      destination: data.destination,
+      customDestination:
+        data.destination === "Other"
+          ? sanitizeOptionalText(data.customDestination, 120)
+          : null,
+      originCountry: data.originCountry,
+      incoterm: data.incoterm,
+      fcaRefinery:
+        data.incoterm === "FCA"
+          ? sanitizeOptionalText(data.fcaRefinery, 150)
+          : null,
+      cifProcedure: data.incoterm === "CIF" ? data.cifProcedure ?? null : null,
+      fobExwPaymentPref:
+        data.incoterm === "FOB" || data.incoterm === "EXW"
+          ? sanitizeOptionalText(data.fobExwPaymentPref, 200)
+          : null,
+      quantityKg: data.quantityKg ?? null,
+      priceBasisNote: sanitizeOptionalText(data.priceBasisNote, 200),
+      purityExpectation: sanitizeOptionalText(data.purityExpectation, 100),
+      timeline: sanitizeOptionalText(data.timeline, 150),
+      remarks: sanitizeOptionalText(data.remarks, 1500),
+      buyerName: sanitizeText(data.buyerName, 120),
+      buyerCompany: sanitizeText(data.buyerCompany, 160),
+      buyerEmail: sanitizeText(data.buyerEmail, 160).toLowerCase(),
+      buyerPhone: sanitizeText(data.buyerPhone, 40),
+    };
+
+    const hydratedOffers = await listPublishedOffers();
+    const evaluation = evaluateBuyerRequirements(sanitized, hydratedOffers);
+
+    const bestOfferId = evaluation.bestMatch?.offer.id ?? null;
+    const isUnmatched = !evaluation.isMatched;
+
+    const lead = await createLeadWithScores(
+      {
+        ...sanitized,
+        bestMatchScore: evaluation.bestScore,
+        isUnmatched,
+        bestOfferId,
+      },
+      evaluation.allScores.map((item) => ({
+        offerId: item.offer.id,
+        score: item.breakdown.score,
+        originScore: item.breakdown.originScore,
+        destinationScore: item.breakdown.destinationScore,
+        incotermScore: item.breakdown.incotermScore,
+        procedureScore: item.breakdown.procedureScore,
+        quantityBonus: item.breakdown.quantityBonus,
+        isMatch: item.breakdown.isMatch,
+      }))
+    );
+
+    console.info(
+      JSON.stringify({
+        event: "lead_submitted",
+        status: isUnmatched ? "UNMATCHED_DEMAND" : "MATCHED",
+        leadId: lead.id,
+        buyerCompany: sanitized.buyerCompany,
+        route: `${sanitized.originCountry} -> ${sanitized.destination}`,
+        incoterm: sanitized.incoterm,
+        bestScore: evaluation.bestScore,
+        bestOfferRef: evaluation.bestMatch?.offer.referenceCode ?? null,
+      })
+    );
+
+    return NextResponse.json({
+      leadId: lead.id,
+      isMatched: evaluation.isMatched,
+      bestScore: evaluation.bestScore,
+      bookingUrl: DEFAULT_BOOKING_URL,
+      bestMatch: evaluation.bestMatch
+        ? {
+            offer: toPublicOffer(evaluation.bestMatch.offer),
+            breakdown: evaluation.bestMatch.breakdown,
+          }
+        : null,
+      alternatives: evaluation.alternatives.map((alt) => ({
+        offer: toPublicOffer(alt.offer),
+        breakdown: alt.breakdown,
+      })),
+    });
+  } catch (err) {
+    console.error("POST /api/match error:", err);
+    return NextResponse.json(
+      { error: "Unable to process your requirements at this time." },
+      { status: 500 }
+    );
+  }
+}

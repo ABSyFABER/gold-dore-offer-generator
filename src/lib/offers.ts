@@ -1,0 +1,161 @@
+import { safeJsonParseArray } from "./constants";
+import type { MatchableOffer } from "./matching";
+
+export interface OfferRow {
+  id: string;
+  referenceCode: string;
+  title: string;
+  publicationDate: string | Date;
+  validityText: string;
+  originCountry: string;
+  destinations: string;
+  customDestination: string | null;
+  incoterms: string;
+  fcaRefineries: string;
+  cifProcedures: string;
+  fobExwPaymentTerms: string | null;
+  quantityMinKg: number;
+  quantityMaxKg: number;
+  purityRange: string;
+  pricingBasis: string;
+  showPriceToBuyer: number | boolean;
+  sellerName: string;
+  sellerContactName: string | null;
+  sellerPhone: string | null;
+  sellerEmail: string | null;
+  sellerAddress: string | null;
+  sellerNotes: string | null;
+  publishSellerName: number | boolean;
+  description: string;
+  termsAndConditions: string;
+  documentation: string;
+  status: string;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  matchCount?: number;
+  leadCount?: number;
+}
+
+export interface AdminOfferDTO extends MatchableOffer {
+  validityText: string;
+  quantityMinKg: number;
+  quantityMaxKg: number;
+  purityRange: string;
+  pricingBasis: string;
+  showPriceToBuyer: boolean;
+  sellerName: string;
+  sellerContactName: string | null;
+  sellerPhone: string | null;
+  sellerEmail: string | null;
+  sellerAddress: string | null;
+  sellerNotes: string | null;
+  publishSellerName: boolean;
+  description: string;
+  termsAndConditions: string;
+  documentation: string[];
+  createdAt: string;
+  updatedAt: string;
+  matchCount?: number;
+  leadCount?: number;
+}
+
+/**
+ * Buyer-safe offer representation.
+ * Strictly strips confidential seller details and masks pricing unless showPriceToBuyer is true.
+ */
+export interface PublicOfferDTO {
+  id: string;
+  referenceCode: string;
+  publicationDate: string;
+  validityText: string;
+  originCountry: string;
+  destinations: string[];
+  customDestination: string | null;
+  incoterms: string[];
+  fcaRefineries: string[];
+  cifProcedures: string[];
+  fobExwPaymentTerms: string | null;
+  quantityMinKg: number;
+  quantityMaxKg: number;
+  purityRange: string;
+  pricingBasis: string | null;
+  showPriceToBuyer: boolean;
+  whitelistedSellerName: string | null;
+  description: string;
+  termsAndConditions: string;
+  documentation: string[];
+}
+
+function toIso(val: string | Date): string {
+  return typeof val === "string" ? val : val.toISOString();
+}
+
+export function hydrateOffer(offer: OfferRow): AdminOfferDTO {
+  return {
+    id: offer.id,
+    referenceCode: offer.referenceCode,
+    title: offer.title,
+    publicationDate: toIso(offer.publicationDate),
+    validityText: offer.validityText,
+    originCountry: offer.originCountry,
+    destinations: safeJsonParseArray(offer.destinations),
+    customDestination: offer.customDestination,
+    incoterms: safeJsonParseArray(offer.incoterms),
+    fcaRefineries: safeJsonParseArray(offer.fcaRefineries),
+    cifProcedures: safeJsonParseArray(offer.cifProcedures),
+    fobExwPaymentTerms: offer.fobExwPaymentTerms,
+    quantityMinKg: Number(offer.quantityMinKg),
+    quantityMaxKg: Number(offer.quantityMaxKg),
+    purityRange: offer.purityRange,
+    pricingBasis: offer.pricingBasis,
+    showPriceToBuyer: Boolean(offer.showPriceToBuyer),
+    sellerName: offer.sellerName,
+    sellerContactName: offer.sellerContactName,
+    sellerPhone: offer.sellerPhone,
+    sellerEmail: offer.sellerEmail,
+    sellerAddress: offer.sellerAddress,
+    sellerNotes: offer.sellerNotes,
+    publishSellerName: Boolean(offer.publishSellerName),
+    description: offer.description,
+    termsAndConditions: offer.termsAndConditions,
+    documentation: safeJsonParseArray(offer.documentation),
+    status: offer.status,
+    createdAt: toIso(offer.createdAt),
+    updatedAt: toIso(offer.updatedAt),
+    ...(typeof offer.matchCount === "number" ? { matchCount: offer.matchCount } : {}),
+    ...(typeof offer.leadCount === "number" ? { leadCount: offer.leadCount } : {}),
+  };
+}
+
+export function toPublicOffer(offer: OfferRow | AdminOfferDTO): PublicOfferDTO {
+  const hydrated =
+    Array.isArray((offer as AdminOfferDTO).destinations)
+      ? (offer as AdminOfferDTO)
+      : hydrateOffer(offer as OfferRow);
+
+  return {
+    id: hydrated.id,
+    referenceCode: hydrated.referenceCode,
+    publicationDate:
+      typeof hydrated.publicationDate === "string"
+        ? hydrated.publicationDate
+        : hydrated.publicationDate.toISOString(),
+    validityText: hydrated.validityText,
+    originCountry: hydrated.originCountry,
+    destinations: hydrated.destinations,
+    customDestination: hydrated.customDestination ?? null,
+    incoterms: hydrated.incoterms,
+    fcaRefineries: hydrated.fcaRefineries,
+    cifProcedures: hydrated.cifProcedures,
+    fobExwPaymentTerms: hydrated.fobExwPaymentTerms ?? null,
+    quantityMinKg: hydrated.quantityMinKg,
+    quantityMaxKg: hydrated.quantityMaxKg,
+    purityRange: hydrated.purityRange,
+    pricingBasis: hydrated.showPriceToBuyer ? hydrated.pricingBasis : null,
+    showPriceToBuyer: hydrated.showPriceToBuyer,
+    whitelistedSellerName: hydrated.publishSellerName ? hydrated.sellerName : null,
+    description: hydrated.description,
+    termsAndConditions: hydrated.termsAndConditions,
+    documentation: hydrated.documentation,
+  };
+}

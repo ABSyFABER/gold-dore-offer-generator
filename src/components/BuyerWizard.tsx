@@ -1,0 +1,1422 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileCheck2,
+  Globe2,
+  Loader2,
+  Lock,
+  MapPin,
+  RotateCcw,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import {
+  CIF_PROCEDURES,
+  DEFAULT_BOOKING_URL,
+  DESTINATIONS,
+  FOB_EXW_PAYMENT_OPTIONS,
+  INCOTERMS,
+  ORIGIN_COUNTRIES,
+  getCifProcedureShortLabel,
+  getIncotermLabel,
+} from "@/lib/constants";
+import type { ScoreBreakdown } from "@/lib/matching";
+import type { PublicOfferDTO } from "@/lib/offers";
+
+export interface RefineryOption {
+  id: string;
+  name: string;
+  country: string;
+}
+
+interface MatchResponseItem {
+  offer: PublicOfferDTO;
+  breakdown: ScoreBreakdown;
+}
+
+interface MatchApiResponse {
+  leadId: string;
+  isMatched: boolean;
+  bestScore: number;
+  bookingUrl: string;
+  bestMatch: MatchResponseItem | null;
+  alternatives: MatchResponseItem[];
+  error?: string;
+  issues?: Array<{ path: string; message: string }>;
+}
+
+interface BuyerWizardProps {
+  refineries: RefineryOption[];
+}
+
+interface WizardFormState {
+  destination: string;
+  customDestination: string;
+  originCountry: string;
+  incoterm: string;
+  fcaRefinerySelect: string;
+  fcaRefineryCustom: string;
+  cifProcedure: string;
+  fobExwPaymentPref: string;
+  quantityKg: string;
+  priceBasisNote: string;
+  purityExpectation: string;
+  timeline: string;
+  remarks: string;
+  buyerName: string;
+  buyerCompany: string;
+  buyerEmail: string;
+  buyerPhone: string;
+}
+
+const INITIAL_STATE: WizardFormState = {
+  destination: "",
+  customDestination: "",
+  originCountry: "",
+  incoterm: "",
+  fcaRefinerySelect: "",
+  fcaRefineryCustom: "",
+  cifProcedure: "",
+  fobExwPaymentPref: FOB_EXW_PAYMENT_OPTIONS[0],
+  quantityKg: "",
+  priceBasisNote: "",
+  purityExpectation: "",
+  timeline: "",
+  remarks: "",
+  buyerName: "",
+  buyerCompany: "",
+  buyerEmail: "",
+  buyerPhone: "",
+};
+
+const DESTINATION_NOTES: Record<string, string> = {
+  UAE: "Dubai (DMCC / DXB)",
+  EU: "Switzerland / European Hubs",
+  "Hong Kong": "HKG Bullion Hub",
+  Singapore: "SIN FreePort",
+  USA: "North American Refineries",
+  Other: "Specify Custom Hub",
+};
+
+export function BuyerWizard({ refineries }: BuyerWizardProps) {
+  const [step, setStep] = useState<number>(1);
+  const [form, setForm] = useState<WizardFormState>(INITIAL_STATE);
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [result, setResult] = useState<MatchApiResponse | null>(null);
+  const [showScoreDetails, setShowScoreDetails] = useState(false);
+
+  const step4Title = useMemo(() => {
+    if (form.incoterm === "FCA") return "Refinery";
+    if (form.incoterm === "CIF") return "Procedure";
+    if (form.incoterm === "FOB" || form.incoterm === "EXW") return "Terms";
+    return "Procedure";
+  }, [form.incoterm]);
+
+  const stepsMeta = [
+    { num: 1, label: "Destination" },
+    { num: 2, label: "Origin" },
+    { num: 3, label: "Incoterm" },
+    { num: 4, label: step4Title },
+    { num: 5, label: "Details & Contact" },
+  ];
+
+  const updateField = <K extends keyof WizardFormState>(
+    key: K,
+    value: WizardFormState[K]
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (stepError) setStepError(null);
+  };
+
+  const resolvedFcaRefinery =
+    form.fcaRefinerySelect === "__CUSTOM__"
+      ? form.fcaRefineryCustom.trim()
+      : form.fcaRefinerySelect.trim();
+
+  const validateCurrentStep = (): boolean => {
+    setStepError(null);
+    if (step === 1) {
+      if (!form.destination) {
+        setStepError("Please select your purchase destination.");
+        return false;
+      }
+      if (form.destination === "Other" && form.customDestination.trim().length < 2) {
+        setStepError("Please specify your target purchase destination.");
+        return false;
+      }
+    } else if (step === 2) {
+      if (!form.originCountry) {
+        setStepError("Please select the origin / delivery country of the goods.");
+        return false;
+      }
+    } else if (step === 3) {
+      if (!form.incoterm) {
+        setStepError("Please select your preferred incoterm.");
+        return false;
+      }
+    } else if (step === 4) {
+      if (form.incoterm === "FCA" && !resolvedFcaRefinery) {
+        setStepError("Please choose a refinery or specify your refinery of choice.");
+        return false;
+      }
+      if (form.incoterm === "CIF" && !form.cifProcedure) {
+        setStepError("Please select your preferred CIF financial procedure.");
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateCurrentStep()) return;
+    setStep((s) => Math.min(5, s + 1));
+  };
+
+  const handleBack = () => {
+    setStepError(null);
+    setStep((s) => Math.max(1, s - 1));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStepError(null);
+
+    if (form.buyerName.trim().length < 2) {
+      setStepError("Please enter your full name.");
+      return;
+    }
+    if (form.buyerCompany.trim().length < 2) {
+      setStepError("Please enter your company or entity name.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.buyerEmail.trim())) {
+      setStepError("Please enter a valid business email address.");
+      return;
+    }
+    if (!/^[+\d\s().-]{6,40}$/.test(form.buyerPhone.trim())) {
+      setStepError("Please enter a valid phone or WhatsApp number.");
+      return;
+    }
+    if (form.quantityKg.trim() !== "") {
+      const q = Number(form.quantityKg);
+      if (!Number.isFinite(q) || q <= 0 || q > 100000) {
+        setStepError("Quantity must be a positive number up to 100,000 kg.");
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+    try {
+      const payload = {
+        destination: form.destination,
+        customDestination:
+          form.destination === "Other" ? form.customDestination.trim() : null,
+        originCountry: form.originCountry,
+        incoterm: form.incoterm,
+        fcaRefinery: form.incoterm === "FCA" ? resolvedFcaRefinery : null,
+        cifProcedure: form.incoterm === "CIF" ? form.cifProcedure : null,
+        fobExwPaymentPref:
+          form.incoterm === "FOB" || form.incoterm === "EXW"
+            ? form.fobExwPaymentPref
+            : null,
+        quantityKg: form.quantityKg.trim() ? Number(form.quantityKg) : null,
+        priceBasisNote: form.priceBasisNote.trim() || null,
+        purityExpectation: form.purityExpectation.trim() || null,
+        timeline: form.timeline.trim() || null,
+        remarks: form.remarks.trim() || null,
+        buyerName: form.buyerName.trim(),
+        buyerCompany: form.buyerCompany.trim(),
+        buyerEmail: form.buyerEmail.trim(),
+        buyerPhone: form.buyerPhone.trim(),
+      };
+
+      const res = await fetch("/api/match", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json()) as MatchApiResponse;
+      if (!res.ok) {
+        const firstIssue = data.issues?.[0]?.message;
+        setStepError(
+          firstIssue || data.error || "Unable to evaluate your requirements."
+        );
+        return;
+      }
+
+      setResult(data);
+      setShowScoreDetails(false);
+    } catch {
+      setStepError(
+        "Network error while matching offers. Please try again momentarily."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const resetWizard = () => {
+    setResult(null);
+    setStep(1);
+    setForm(INITIAL_STATE);
+    setStepError(null);
+  };
+
+  // ---------------- RESULTS VIEW ----------------
+  if (result) {
+    const bookingUrl = result.bookingUrl || DEFAULT_BOOKING_URL;
+
+    if (result.isMatched && result.bestMatch) {
+      const { offer, breakdown } = result.bestMatch;
+      const pdfDownloadUrl = `/api/offers/${offer.id}/pdf?leadId=${encodeURIComponent(
+        result.leadId
+      )}`;
+
+      return (
+        <div
+          id="match-results"
+          className="faber-panel animate-step-reveal rounded-2xl p-6 sm:p-10"
+        >
+          {/* Green/Gold Success Banner */}
+          <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl border border-emerald-400/40 bg-emerald-950/35 p-5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3.5">
+              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-emerald-500/20 text-[#E6C888]">
+                <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+              </div>
+              <div>
+                <p className="font-label text-[11px] text-emerald-300">
+                  Verified Supply Match Found
+                </p>
+                <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                  We found a matching offer for you.
+                </h2>
+                <p className="mt-1 text-sm text-[#F5EDD8]/75">
+                  Reference{" "}
+                  <span className="font-semibold text-[#E6C888]">
+                    {offer.referenceCode}
+                  </span>{" "}
+                  scored{" "}
+                  <span className="font-semibold text-emerald-300">
+                    {breakdown.score}% compatibility
+                  </span>{" "}
+                  against your submitted purchase criteria.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-col items-start sm:items-end">
+              <div className="rounded-lg border border-[#D4AF37]/70 bg-[#0A1628] px-4 py-2 text-center">
+                <p className="font-label text-[9px] text-[#C5A059]">
+                  Match Fit Score
+                </p>
+                <p className="font-heading text-2xl font-bold text-[#E6C888]">
+                  {breakdown.score}%
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Offer Summary Card (Confidentiality Preserved) */}
+          <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#C5A059]/25 pb-4">
+              <div>
+                <p className="font-label text-[10px] text-[#C5A059]">
+                  Gold Doré Supply Introduction
+                </p>
+                <h3 className="font-heading mt-1 text-xl font-bold text-[#F5EDD8]">
+                  {offer.originCountry} Gold Doré &mdash; {offer.referenceCode}
+                </h3>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059]/40 bg-[#0A192F] px-3 py-1 text-xs text-[#E6C888]">
+                <Lock className="h-3.5 w-3.5 text-[#C5A059]" />
+                Seller Identity Protected
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <SummaryCell label="Origin Country" value={offer.originCountry} />
+              <SummaryCell
+                label="Approved Destinations"
+                value={offer.destinations
+                  .map((d) =>
+                    d === "Other" && offer.customDestination
+                      ? `Other (${offer.customDestination})`
+                      : d
+                  )
+                  .join(", ")}
+              />
+              <SummaryCell
+                label="Supported Incoterms"
+                value={offer.incoterms.join(" / ")}
+              />
+              <SummaryCell
+                label="Quantity Range"
+                value={`${offer.quantityMinKg.toLocaleString()} kg – ${offer.quantityMaxKg.toLocaleString()} kg`}
+              />
+              <SummaryCell
+                label="Fineness / Purity"
+                value={offer.purityRange}
+              />
+              <SummaryCell
+                label="Pricing Basis"
+                value={
+                  offer.showPriceToBuyer && offer.pricingBasis
+                    ? offer.pricingBasis
+                    : "Confidential — disclosed upon consultation"
+                }
+              />
+            </div>
+
+            {/* Procedures & Refineries Row */}
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {offer.fcaRefineries.length > 0 && (
+                <SummaryCell
+                  label="Accepted FCA Refineries"
+                  value={offer.fcaRefineries.join(", ")}
+                />
+              )}
+              {offer.cifProcedures.length > 0 && (
+                <SummaryCell
+                  label="Supported CIF Procedures"
+                  value={offer.cifProcedures
+                    .map(getCifProcedureShortLabel)
+                    .join(" · ")}
+                />
+              )}
+              {offer.fobExwPaymentTerms && (
+                <SummaryCell
+                  label="FOB / EXW Payment Terms"
+                  value={offer.fobExwPaymentTerms}
+                />
+              )}
+              <SummaryCell label="Offer Validity" value={offer.validityText} />
+            </div>
+
+            {/* Documentation Pills */}
+            {offer.documentation.length > 0 && (
+              <div className="mt-5 border-t border-[#C5A059]/20 pt-4">
+                <p className="font-label mb-2.5 text-[10px] text-[#C5A059]">
+                  Verified Documentation Available
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {offer.documentation.map((doc) => (
+                    <span
+                      key={doc}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[#C5A059]/30 bg-[#0A192F] px-2.5 py-1 text-xs text-[#F5EDD8]/85"
+                    >
+                      <FileCheck2 className="h-3.5 w-3.5 text-[#C5A059]" />
+                      {doc}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Expandable transparent scoring breakdown */}
+            <div className="mt-5 border-t border-[#C5A059]/20 pt-4">
+              <button
+                type="button"
+                onClick={() => setShowScoreDetails((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#E6C888] hover:text-[#FFD700]"
+              >
+                {showScoreDetails ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+                {showScoreDetails
+                  ? "Hide transparent scoring breakdown"
+                  : "View transparent scoring breakdown"}
+              </button>
+
+              {showScoreDetails && (
+                <div className="mt-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 text-xs">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    <ScorePill label="Origin" value={`${breakdown.originScore}/25`} />
+                    <ScorePill
+                      label="Destination"
+                      value={`${breakdown.destinationScore}/25`}
+                    />
+                    <ScorePill
+                      label="Incoterm"
+                      value={`${breakdown.incotermScore}/30`}
+                    />
+                    <ScorePill
+                      label="Procedure"
+                      value={`${breakdown.procedureScore}/20`}
+                    />
+                    <ScorePill
+                      label="Qty Bonus"
+                      value={`+${breakdown.quantityBonus}`}
+                    />
+                  </div>
+                  <ul className="mt-3 space-y-1 text-[#F5EDD8]/75">
+                    {breakdown.reasons.map((r, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C5A059]" />
+                        <span>{r}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* Primary & Secondary Action CTAs */}
+            <div className="mt-7 flex flex-col gap-3">
+              <a
+                id="download-offer-pdf-btn"
+                href={pdfDownloadUrl}
+                className="btn-gold-primary flex w-full items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:text-sm"
+              >
+                <Download className="h-4 w-4" />
+                Download Offer PDF ({offer.referenceCode})
+              </a>
+
+              <a
+                id="book-call-matched-btn"
+                href={bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-gold-outline flex w-full items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-xs sm:text-sm"
+              >
+                <Calendar className="h-4 w-4 text-[#D4AF37]" />
+                Book a call to discuss this offer
+              </a>
+            </div>
+          </div>
+
+          {/* Alternative Qualifying Matches (Top 1–3 >= 75%) */}
+          {result.alternatives.length > 0 && (
+            <div className="mt-8">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <p className="font-label text-[10px] text-[#C5A059]">
+                    Additional Qualifying Supply
+                  </p>
+                  <h3 className="font-heading mt-0.5 text-xl font-bold text-[#F5EDD8]">
+                    Alternative Matches (&ge; 75% Fit)
+                  </h3>
+                </div>
+                <span className="font-label text-[10px] text-[#E6C888]">
+                  {result.alternatives.length}{" "}
+                  {result.alternatives.length === 1 ? "Option" : "Options"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {result.alternatives.map(({ offer: alt, breakdown: altBreak }) => (
+                  <div
+                    key={alt.id}
+                    className="faber-card flex flex-col justify-between rounded-xl p-5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-label text-[10px] text-[#C5A059]">
+                          {alt.referenceCode}
+                        </span>
+                        <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                          {altBreak.score}% Match
+                        </span>
+                      </div>
+                      <h4 className="font-heading mt-2 text-lg font-semibold text-[#F5EDD8]">
+                        {alt.originCountry} &rarr; {alt.destinations.join(", ")}
+                      </h4>
+                      <dl className="mt-3 space-y-1.5 text-xs text-[#F5EDD8]/75">
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#F5EDD8]/55">Incoterms:</dt>
+                          <dd className="font-medium text-[#E6C888]">
+                            {alt.incoterms.join(", ")}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#F5EDD8]/55">Quantity:</dt>
+                          <dd>
+                            {alt.quantityMinKg}–{alt.quantityMaxKg} kg
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#F5EDD8]/55">Purity:</dt>
+                          <dd>{alt.purityRange}</dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <a
+                      href={`/api/offers/${alt.id}/pdf?leadId=${encodeURIComponent(
+                        result.leadId
+                      )}`}
+                      className="btn-gold-outline mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md px-3 py-2.5 text-[11px]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download PDF
+                    </a>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-8 flex justify-end border-t border-[#C5A059]/20 pt-5">
+            <button
+              type="button"
+              onClick={resetWizard}
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#F5EDD8]/70 transition-colors hover:text-[#E6C888]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Submit Another Requirement
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ---------------- UNMATCHED (< 75%) AMBER STATE ----------------
+    return (
+      <div
+        id="unmatched-results"
+        className="faber-panel animate-step-reveal rounded-2xl p-6 sm:p-10"
+      >
+        <div className="rounded-xl border border-amber-400/45 bg-amber-950/30 p-6">
+          <div className="flex items-start gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-amber-500/15 text-amber-300">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-label text-[11px] text-amber-300">
+                Unmatched Demand Recorded
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                No exact match yet
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F5EDD8]/85">
+                Your requirement has been recorded. Book a call so we can source a
+                matching consignment for you directly through our vetted African
+                supply network and the Gold Processing Taskforce channel.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryCell
+              label="Destination"
+              value={
+                form.destination === "Other"
+                  ? `Other (${form.customDestination})`
+                  : form.destination
+              }
+            />
+            <SummaryCell label="Origin Country" value={form.originCountry} />
+            <SummaryCell label="Incoterm" value={form.incoterm} />
+            <SummaryCell
+              label="Best Current Fit"
+              value={`${result.bestScore}% (Threshold: 75%)`}
+            />
+          </div>
+
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <a
+              id="book-call-unmatched-btn"
+              href={bookingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-gold-primary inline-flex flex-1 items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:text-sm"
+            >
+              <Calendar className="h-4 w-4" />
+              Book a Call to Source Matching Consignment
+            </a>
+            <button
+              type="button"
+              onClick={resetWizard}
+              className="btn-gold-outline inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3.5 text-xs"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Adjust Criteria
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------- WIZARD FORM VIEW ----------------
+  return (
+    <div
+      id="requirement-wizard"
+      className="faber-panel rounded-2xl p-5 sm:p-9"
+    >
+      {/* Progress Bar */}
+      <div className="mb-8">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="font-label text-[11px] text-[#C5A059]">
+            Buyer Requirement Wizard
+          </span>
+          <span className="font-label text-[11px] text-[#E6C888]">
+            Step {step} of 5
+          </span>
+        </div>
+
+        <ol className="grid grid-cols-5 gap-2">
+          {stepsMeta.map((s) => {
+            const isActive = s.num === step;
+            const isComplete = s.num < step;
+            return (
+              <li key={s.num} className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  disabled={s.num > step}
+                  onClick={() => s.num < step && setStep(s.num)}
+                  className={`h-1.5 w-full rounded-full transition-all ${
+                    isComplete
+                      ? "bg-[#D4AF37] cursor-pointer"
+                      : isActive
+                        ? "bg-gradient-to-r from-[#C5A059] to-[#FFD700]"
+                        : "bg-[#C5A059]/20 cursor-default"
+                  }`}
+                  aria-label={`Step ${s.num}: ${s.label}`}
+                />
+                <span
+                  className={`hidden text-[10px] font-label truncate sm:block ${
+                    isActive
+                      ? "text-[#E6C888]"
+                      : isComplete
+                        ? "text-[#C5A059]/90"
+                        : "text-[#F5EDD8]/40"
+                  }`}
+                >
+                  {s.num}. {s.label}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {/* Inline Validation Error */}
+      {stepError && (
+        <div
+          role="alert"
+          className="mb-6 flex items-center gap-2.5 rounded-lg border border-amber-400/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-200"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+          <span>{stepError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate>
+        {/* STEP 1: PURCHASE DESTINATION */}
+        {step === 1 && (
+          <div key="step-1" className="animate-step-reveal">
+            <div className="mb-6">
+              <p className="font-label text-[10px] text-[#C5A059]">
+                Step 1 &middot; Delivery Hub (25 pts weight)
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                Where is your purchase destination?
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                Select the jurisdiction where you intend to import, clear, or settle
+                the Gold Doré consignment.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {DESTINATIONS.map((dest) => {
+                const selected = form.destination === dest;
+                return (
+                  <button
+                    key={dest}
+                    id={`dest-${dest.toLowerCase().replace(/\s+/g, "-")}`}
+                    type="button"
+                    onClick={() => updateField("destination", dest)}
+                    className={`faber-card flex items-center justify-between rounded-xl p-4 text-left ${
+                      selected ? "faber-card-selected" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
+                          selected
+                            ? "border-[#D4AF37] bg-[#D4AF37]/20 text-[#FFD700]"
+                            : "border-[#C5A059]/30 bg-[#0A1628] text-[#C5A059]"
+                        }`}
+                      >
+                        <Globe2 className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="font-heading text-base font-semibold text-[#F5EDD8]">
+                          {dest}
+                        </p>
+                        <p className="text-xs text-[#F5EDD8]/55">
+                          {DESTINATION_NOTES[dest]}
+                        </p>
+                      </div>
+                    </div>
+                    {selected && (
+                      <Check className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {form.destination === "Other" && (
+              <div className="animate-step-reveal mt-5">
+                <label
+                  htmlFor="custom-destination-input"
+                  className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                >
+                  Specify Purchase Destination *
+                </label>
+                <input
+                  id="custom-destination-input"
+                  type="text"
+                  value={form.customDestination}
+                  onChange={(e) =>
+                    updateField("customDestination", e.target.value)
+                  }
+                  placeholder="e.g., Switzerland, Turkey, India, South Africa..."
+                  className="faber-input w-full px-4 py-3 text-sm"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* STEP 2: ORIGIN COUNTRY */}
+        {step === 2 && (
+          <div key="step-2" className="animate-step-reveal">
+            <div className="mb-6">
+              <p className="font-label text-[10px] text-[#C5A059]">
+                Step 2 &middot; Origin Jurisdiction (25 pts weight)
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                Preferred origin / delivery country of the goods
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                Choose the African sourcing origin covered by the Gold Processing
+                Taskforce supply corridor.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {ORIGIN_COUNTRIES.map((country) => {
+                const selected = form.originCountry === country;
+                return (
+                  <button
+                    key={country}
+                    id={`origin-${country.toLowerCase().replace(/\s+/g, "-")}`}
+                    type="button"
+                    onClick={() => updateField("originCountry", country)}
+                    className={`faber-card flex flex-col justify-between rounded-xl p-4 text-left ${
+                      selected ? "faber-card-selected" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <MapPin
+                        className={`h-4 w-4 ${
+                          selected ? "text-[#FFD700]" : "text-[#C5A059]/80"
+                        }`}
+                      />
+                      {selected && <Check className="h-4 w-4 text-[#D4AF37]" />}
+                    </div>
+                    <p className="font-heading mt-3 text-base font-semibold text-[#F5EDD8]">
+                      {country}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 3: PREFERRED INCOTERM */}
+        {step === 3 && (
+          <div key="step-3" className="animate-step-reveal">
+            <div className="mb-6">
+              <p className="font-label text-[10px] text-[#C5A059]">
+                Step 3 &middot; Trade Structure (30 pts weight)
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                Select your preferred incoterm
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                Your incoterm determines delivery responsibility, assay point, and
+                eligible settlement procedures.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {INCOTERMS.map((term) => {
+                const selected = form.incoterm === term.code;
+                return (
+                  <button
+                    key={term.code}
+                    id={`incoterm-${term.code.toLowerCase()}`}
+                    type="button"
+                    onClick={() => {
+                      updateField("incoterm", term.code);
+                      // Clear irrelevant conditional fields on switch
+                      if (term.code !== "FCA") {
+                        updateField("fcaRefinerySelect", "");
+                        updateField("fcaRefineryCustom", "");
+                      }
+                      if (term.code !== "CIF") {
+                        updateField("cifProcedure", "");
+                      }
+                    }}
+                    className={`faber-card flex flex-col justify-between rounded-xl p-5 text-left ${
+                      selected ? "faber-card-selected" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center rounded border border-[#C5A059]/50 bg-[#0A1628] px-2.5 py-1 font-label text-xs text-[#E6C888]">
+                          {term.code}
+                        </span>
+                        {selected && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D4AF37] text-[#0A1628]">
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-heading mt-3 text-lg font-semibold text-[#F5EDD8]">
+                        {term.shortLabel}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#F5EDD8]/70">
+                        {term.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4: CONDITIONAL PROCEDURE / REFINERY */}
+        {step === 4 && (
+          <div key={`step-4-${form.incoterm}`} className="animate-step-reveal">
+            {form.incoterm === "FCA" && (
+              <div>
+                <div className="mb-6">
+                  <p className="font-label text-[10px] text-[#C5A059]">
+                    Step 4 &middot; FCA Cash &amp; Carry Detail (20 pts weight)
+                  </p>
+                  <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                    Select your Refinery of Choice
+                  </h2>
+                  <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                    Choose an accredited refinery where final fire assay and
+                    settlement will take place, or specify another licensed facility.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="fca-refinery-select"
+                      className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                    >
+                      Refinery of Choice *
+                    </label>
+                    <select
+                      id="fca-refinery-select"
+                      value={form.fcaRefinerySelect}
+                      onChange={(e) =>
+                        updateField("fcaRefinerySelect", e.target.value)
+                      }
+                      className="faber-input w-full px-4 py-3.5 text-sm"
+                    >
+                      <option value="">-- Select a refinery --</option>
+                      {refineries.map((ref) => (
+                        <option key={ref.id} value={ref.name}>
+                          {ref.name} ({ref.country})
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">
+                        Other Refinery (Specify manually)
+                      </option>
+                    </select>
+                  </div>
+
+                  {/* Quick-pick chips for top UAE/Ghana refineries */}
+                  <div>
+                    <p className="mb-2 text-xs text-[#F5EDD8]/55">
+                      Quick select frequent Taskforce refineries:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {refineries.slice(0, 6).map((ref) => {
+                        const active = form.fcaRefinerySelect === ref.name;
+                        return (
+                          <button
+                            key={ref.id}
+                            type="button"
+                            onClick={() =>
+                              updateField("fcaRefinerySelect", ref.name)
+                            }
+                            className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
+                              active
+                                ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
+                                : "border-[#C5A059]/30 bg-[#0A1628] text-[#F5EDD8]/75 hover:border-[#C5A059]/65"
+                            }`}
+                          >
+                            {ref.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {form.fcaRefinerySelect === "__CUSTOM__" && (
+                    <div className="animate-step-reveal pt-2">
+                      <label
+                        htmlFor="fca-refinery-custom"
+                        className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                      >
+                        Specify Refinery Name &amp; City *
+                      </label>
+                      <input
+                        id="fca-refinery-custom"
+                        type="text"
+                        value={form.fcaRefineryCustom}
+                        onChange={(e) =>
+                          updateField("fcaRefineryCustom", e.target.value)
+                        }
+                        placeholder="e.g., Istanbul Gold Refinery, MKS PAMP..."
+                        className="faber-input w-full px-4 py-3 text-sm"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {form.incoterm === "CIF" && (
+              <div>
+                <div className="mb-6">
+                  <p className="font-label text-[10px] text-[#C5A059]">
+                    Step 4 &middot; CIF Financial Procedure (20 pts weight)
+                  </p>
+                  <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                    Select your Procedure of Choice
+                  </h2>
+                  <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                    Choose the CIF security &amp; settlement structure your desk is
+                    prepared to execute.
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  {CIF_PROCEDURES.map((proc, index) => {
+                    const selected = form.cifProcedure === proc.code;
+                    return (
+                      <button
+                        key={proc.code}
+                        id={`cif-${proc.code.toLowerCase()}`}
+                        type="button"
+                        onClick={() => updateField("cifProcedure", proc.code)}
+                        className={`faber-card flex w-full items-start justify-between gap-4 rounded-xl p-5 text-left ${
+                          selected ? "faber-card-selected" : ""
+                        }`}
+                      >
+                        <div className="flex items-start gap-3.5">
+                          <span
+                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-label text-xs ${
+                              selected
+                                ? "border-[#D4AF37] bg-[#D4AF37] text-[#0A1628]"
+                                : "border-[#C5A059]/45 bg-[#0A1628] text-[#C5A059]"
+                            }`}
+                          >
+                            {index + 1}
+                          </span>
+                          <div>
+                            <h3 className="font-heading text-lg font-semibold text-[#F5EDD8]">
+                              {proc.label}
+                            </h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[#F5EDD8]/75">
+                              {proc.description}
+                            </p>
+                          </div>
+                        </div>
+                        {selected && (
+                          <Check className="mt-1 h-5 w-5 shrink-0 text-[#D4AF37]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(form.incoterm === "FOB" || form.incoterm === "EXW") && (
+              <div>
+                <div className="mb-6">
+                  <p className="font-label text-[10px] text-[#C5A059]">
+                    Step 4 &middot; {form.incoterm} Settlement Compatibility (20 pts
+                    weight)
+                  </p>
+                  <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                    No conditional procedure required for {form.incoterm}
+                  </h2>
+                  <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                    {getIncotermLabel(form.incoterm)} consignments are matched
+                    against each offer&apos;s stated export and assay payment terms.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-[#C5A059]/35 bg-[#081326]/90 p-5">
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF37]" />
+                    <div className="text-sm text-[#F5EDD8]/80">
+                      <p className="font-medium text-[#E6C888]">
+                        Standard Assay &amp; Settlement Verification
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#F5EDD8]/70">
+                        You may leave the settlement preference on Standard to match
+                        all compatible seller terms, or indicate a specific preference
+                        below.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <label
+                      htmlFor="fob-exw-payment-pref"
+                      className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                    >
+                      Optional Payment Terms Preference
+                    </label>
+                    <select
+                      id="fob-exw-payment-pref"
+                      value={form.fobExwPaymentPref}
+                      onChange={(e) =>
+                        updateField("fobExwPaymentPref", e.target.value)
+                      }
+                      className="faber-input w-full px-4 py-3 text-sm"
+                    >
+                      {FOB_EXW_PAYMENT_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* STEP 5: OPTIONAL CONTEXT & LEAD CAPTURE */}
+        {step === 5 && (
+          <div key="step-5" className="animate-step-reveal space-y-8">
+            <div>
+              <p className="font-label text-[10px] text-[#C5A059]">
+                Step 5 &middot; Final Details &amp; Offer Generation
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                Optional specifications &amp; your contact details
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                Quantity helps break ties across multiple matching offers. Enter your
+                contact details to generate and download your branded offer PDF.
+              </p>
+            </div>
+
+            {/* Summary strip of choices so far */}
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#C5A059]/25 bg-[#081326]/70 px-4 py-3 text-xs text-[#F5EDD8]/80">
+              <span className="font-label text-[10px] text-[#C5A059]">
+                Selected:
+              </span>
+              <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
+                {form.originCountry} &rarr;{" "}
+                {form.destination === "Other"
+                  ? form.customDestination
+                  : form.destination}
+              </span>
+              <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
+                {form.incoterm}
+              </span>
+              {form.incoterm === "FCA" && resolvedFcaRefinery && (
+                <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
+                  {resolvedFcaRefinery}
+                </span>
+              )}
+              {form.incoterm === "CIF" && form.cifProcedure && (
+                <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
+                  {getCifProcedureShortLabel(form.cifProcedure)}
+                </span>
+              )}
+            </div>
+
+            {/* Optional Filters Section */}
+            <div className="rounded-xl border border-[#C5A059]/25 bg-[#081326]/65 p-5">
+              <h3 className="font-label mb-4 flex items-center gap-2 text-[11px] text-[#C5A059]">
+                <Scale className="h-3.5 w-3.5" />
+                Optional Consignment Filters &amp; Notes
+              </h3>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="quantity-kg-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/80"
+                  >
+                    Quantity Desired (kg)
+                  </label>
+                  <input
+                    id="quantity-kg-input"
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="any"
+                    value={form.quantityKg}
+                    onChange={(e) => updateField("quantityKg", e.target.value)}
+                    placeholder="e.g., 50 or 200"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="purity-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/80"
+                  >
+                    Purity / Fineness Expectation
+                  </label>
+                  <input
+                    id="purity-input"
+                    type="text"
+                    value={form.purityExpectation}
+                    onChange={(e) =>
+                      updateField("purityExpectation", e.target.value)
+                    }
+                    placeholder="e.g., 94%+ (22K+)"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="price-basis-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/80"
+                  >
+                    Price Basis Note
+                  </label>
+                  <input
+                    id="price-basis-input"
+                    type="text"
+                    value={form.priceBasisNote}
+                    onChange={(e) =>
+                      updateField("priceBasisNote", e.target.value)
+                    }
+                    placeholder="e.g., LBMA minus 6% Net"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="timeline-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/80"
+                  >
+                    Target Timeline
+                  </label>
+                  <input
+                    id="timeline-input"
+                    type="text"
+                    value={form.timeline}
+                    onChange={(e) => updateField("timeline", e.target.value)}
+                    placeholder="e.g., Immediate trial, monthly contract"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="mt-4">
+                <label
+                  htmlFor="remarks-input"
+                  className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/80"
+                >
+                  Additional Remarks
+                </label>
+                <textarea
+                  id="remarks-input"
+                  rows={2}
+                  value={form.remarks}
+                  onChange={(e) => updateField("remarks", e.target.value)}
+                  placeholder="Any specific compliance, assay, or logistics requirements..."
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Required Buyer Contact Section */}
+            <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-5">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h3 className="font-label flex items-center gap-2 text-[11px] text-[#E6C888]">
+                  <Building2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  Buyer Contact Details (Required)
+                </h3>
+                <span className="text-[11px] text-[#F5EDD8]/55">
+                  Strictly confidential
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="buyer-name-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/85"
+                  >
+                    Full Name *
+                  </label>
+                  <input
+                    id="buyer-name-input"
+                    type="text"
+                    required
+                    value={form.buyerName}
+                    onChange={(e) => updateField("buyerName", e.target.value)}
+                    placeholder="e.g., Elena Rostova"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="buyer-company-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/85"
+                  >
+                    Company / Trading Desk *
+                  </label>
+                  <input
+                    id="buyer-company-input"
+                    type="text"
+                    required
+                    value={form.buyerCompany}
+                    onChange={(e) =>
+                      updateField("buyerCompany", e.target.value)
+                    }
+                    placeholder="e.g., Helvetia Bullion AG"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="buyer-email-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/85"
+                  >
+                    Business Email *
+                  </label>
+                  <input
+                    id="buyer-email-input"
+                    type="email"
+                    required
+                    value={form.buyerEmail}
+                    onChange={(e) => updateField("buyerEmail", e.target.value)}
+                    placeholder="name@company.com"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="buyer-phone-input"
+                    className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/85"
+                  >
+                    Phone / WhatsApp *
+                  </label>
+                  <input
+                    id="buyer-phone-input"
+                    type="tel"
+                    required
+                    value={form.buyerPhone}
+                    onChange={(e) => updateField("buyerPhone", e.target.value)}
+                    placeholder="+971 50 123 4567"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Wizard Footer Navigation */}
+        <div className="mt-8 flex items-center justify-between gap-4 border-t border-[#C5A059]/25 pt-6">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={handleBack}
+              className="btn-gold-outline inline-flex items-center gap-2 rounded-lg px-4 py-3 text-xs"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back
+            </button>
+          ) : (
+            <div className="text-xs text-[#F5EDD8]/50">
+              Instant evaluation across all published offers
+            </div>
+          )}
+
+          {step < 5 ? (
+            <button
+              key="wizard-next"
+              id="wizard-next-btn"
+              type="button"
+              onClick={handleNext}
+              className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-6 py-3 text-xs"
+            >
+              Continue
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              key="wizard-submit"
+              id="wizard-submit-btn"
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-gold-primary inline-flex items-center gap-2.5 rounded-lg px-7 py-3.5 text-xs sm:text-sm"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Scoring Offers...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Find Matching Offer
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function SummaryCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-[#C5A059]/25 bg-[#0A192F]/90 p-3.5">
+      <p className="font-label text-[9px] text-[#C5A059]">{label}</p>
+      <p className="mt-1 text-sm font-medium text-[#F5EDD8]">{value}</p>
+    </div>
+  );
+}
+
+function ScorePill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded border border-[#C5A059]/25 bg-[#0A192F] px-2.5 py-2 text-center">
+      <p className="font-label text-[9px] text-[#C5A059]">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold text-[#E6C888]">{value}</p>
+    </div>
+  );
+}

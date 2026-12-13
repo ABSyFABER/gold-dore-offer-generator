@@ -1,0 +1,335 @@
+import { describe, expect, it } from "vitest";
+import {
+  evaluateBuyerRequirements,
+  scoreOffer,
+  type BuyerRequirement,
+  type MatchableOffer,
+} from "./matching";
+import { toPublicOffer, type AdminOfferDTO } from "./offers";
+import { generateOfferPdf } from "./pdf";
+import { buyerSubmissionSchema, sanitizeText } from "./validation";
+
+function makeOffer(overrides: Partial<MatchableOffer> = {}): MatchableOffer {
+  return {
+    id: "offer-1",
+    referenceCode: "GPT-OFFER-2026-001",
+    title: "Ghana FCA/FOB Supply",
+    publicationDate: new Date("2026-12-01T00:00:00Z"),
+    originCountry: "Ghana",
+    destinations: ["UAE", "EU"],
+    customDestination: null,
+    incoterms: ["FCA", "FOB"],
+    fcaRefineries: ["Emirates Gold", "Kaloti Precious Metals"],
+    cifProcedures: [],
+    fobExwPaymentTerms: "TT / MT103 Wire after Final Assay",
+    quantityMinKg: 25,
+    quantityMaxKg: 250,
+    status: "PUBLISHED",
+    ...overrides,
+  };
+}
+
+describe("Offer Matching Engine", () => {
+  it("scores a perfect 100% match for FCA with matching refinery", () => {
+    const offer = makeOffer();
+    const req: BuyerRequirement = {
+      destination: "UAE",
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "Emirates Gold",
+    };
+
+    const result = scoreOffer(req, offer);
+    expect(result.originScore).toBe(25);
+    expect(result.destinationScore).toBe(25);
+    expect(result.incotermScore).toBe(30);
+    expect(result.procedureScore).toBe(20);
+    expect(result.score).toBe(100);
+    expect(result.isMatch).toBe(true);
+  });
+
+  it("caps total score at 100 even when quantity tiebreaker bonus applies", () => {
+    const offer = makeOffer({ quantityMinKg: 50, quantityMaxKg: 300 });
+    const req: BuyerRequirement = {
+      destination: "UAE",
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "Emirates Gold",
+      quantityKg: 100,
+    };
+
+    const result = scoreOffer(req, offer);
+    expect(result.baseScore).toBe(100);
+    expect(result.inQuantityRange).toBe(true);
+    expect(result.quantityBonus).toBe(3);
+    expect(result.score).toBe(100);
+  });
+
+  it("matches exact 75% threshold (25 origin + 0 dest + 30 incoterm + 20 procedure = 75)", () => {
+    const offer = makeOffer({ destinations: ["EU"] });
+    const req: BuyerRequirement = {
+      destination: "Singapore",
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "Kaloti Precious Metals",
+    };
+
+    const result = scoreOffer(req, offer);
+    expect(result.originScore).toBe(25);
+    expect(result.destinationScore).toBe(0);
+    expect(result.incotermScore).toBe(30);
+    expect(result.procedureScore).toBe(20);
+    expect(result.score).toBe(75);
+    expect(result.isMatch).toBe(true);
+  });
+
+  it("rejects offers below the 75% threshold even with partial incoterm and quantity bonus", () => {
+    // Origin (25) + Dest (25) + Partial Incoterm (FCA->EXW = 15) + Procedure (0) = 65; +3 qty = 68 < 75
+    const offer = makeOffer({
+      incoterms: ["EXW"],
+      fcaRefineries: [],
+      quantityMinKg: 10,
+      quantityMaxKg: 100,
+    });
+    const req: BuyerRequirement = {
+      destination: "UAE",
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "Emirates Gold",
+      quantityKg: 50,
+    };
+
+    const result = scoreOffer(req, offer);
+    expect(result.baseScore).toBe(65);
+    expect(result.quantityBonus).toBe(3);
+    expect(result.score).toBe(68);
+    expect(result.isMatch).toBe(false);
+  });
+
+  it("supports multi-incoterm offers and scores exact CIF procedures accurately", () => {
+    const cifOffer = makeOffer({
+      id: "offer-cif",
+      originCountry: "Uganda",
+      destinations: ["UAE", "Hong Kong"],
+      incoterms: ["CIF", "FCA"],
+      fcaRefineries: ["African Gold Refinery (AGR)"],
+      cifProcedures: ["TEN_NINETY", "COLLATERAL"],
+    });
+
+    const matchedCif = scoreOffer(
+      {
+        destination: "Hong Kong",
+        originCountry: "Uganda",
+        incoterm: "CIF",
+        cifProcedure: "TEN_NINETY",
+      },
+      cifOffer
+    );
+    expect(matchedCif.score).toBe(100);
+    expect(matchedCif.isMatch).toBe(true);
+
+    const wrongProcedureCif = scoreOffer(
+      {
+        destination: "Hong Kong",
+        originCountry: "Uganda",
+        incoterm: "CIF",
+        cifProcedure: "SBLC_DLC_BLOCKED_FUNDS",
+      },
+      cifOffer
+    );
+    // 25 origin + 25 dest + 30 incoterm + 0 procedure = 80
+    expect(wrongProcedureCif.procedureScore).toBe(0);
+    expect(wrongProcedureCif.score).toBe(80);
+    expect(wrongProcedureCif.isMatch).toBe(true);
+
+    // Partial match when buyer wants FOB on a CIF/FCA offer -> closest compatible is CIF (15 pts)
+    const partialFob = scoreOffer(
+      {
+        destination: "Hong Kong",
+        originCountry: "Uganda",
+        incoterm: "FOB",
+      },
+      cifOffer
+    );
+    expect(partialFob.incotermScore).toBe(15);
+    expect(partialFob.matchedIncoterm).toBe("CIF");
+    expect(partialFob.score).toBe(65);
+    expect(partialFob.isMatch).toBe(false);
+  });
+
+  it("uses quantity fit as tiebreaker between otherwise identical offers", () => {
+    const offerSmall = makeOffer({
+      id: "offer-small",
+      referenceCode: "GPT-OFFER-2026-A",
+      quantityMinKg: 5,
+      quantityMaxKg: 40,
+      publicationDate: new Date("2026-12-10T00:00:00Z"),
+    });
+    const offerLarge = makeOffer({
+      id: "offer-large",
+      referenceCode: "GPT-OFFER-2026-B",
+      quantityMinKg: 50,
+      quantityMaxKg: 300,
+      publicationDate: new Date("2026-12-01T00:00:00Z"),
+    });
+
+    const summary = evaluateBuyerRequirements(
+      {
+        destination: "UAE",
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Emirates Gold",
+        quantityKg: 120,
+      },
+      [offerSmall, offerLarge]
+    );
+
+    expect(summary.isMatched).toBe(true);
+    expect(summary.bestMatch?.offer.id).toBe("offer-large");
+    expect(summary.alternatives).toHaveLength(1);
+    expect(summary.alternatives[0].offer.id).toBe("offer-small");
+  });
+
+  it("ignores DRAFT and ARCHIVED offers and caps alternatives at 3", () => {
+    const offers: MatchableOffer[] = [
+      makeOffer({ id: "pub-1", referenceCode: "REF-1", status: "PUBLISHED" }),
+      makeOffer({ id: "pub-2", referenceCode: "REF-2", status: "PUBLISHED" }),
+      makeOffer({ id: "pub-3", referenceCode: "REF-3", status: "PUBLISHED" }),
+      makeOffer({ id: "pub-4", referenceCode: "REF-4", status: "PUBLISHED" }),
+      makeOffer({ id: "pub-5", referenceCode: "REF-5", status: "PUBLISHED" }),
+      makeOffer({ id: "draft-1", referenceCode: "REF-D", status: "DRAFT" }),
+      makeOffer({ id: "arch-1", referenceCode: "REF-A", status: "ARCHIVED" }),
+    ];
+
+    const summary = evaluateBuyerRequirements(
+      {
+        destination: "UAE",
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Emirates Gold",
+      },
+      offers
+    );
+
+    expect(summary.allScores).toHaveLength(5);
+    expect(summary.qualifiedMatches).toHaveLength(5);
+    expect(summary.alternatives).toHaveLength(3);
+  });
+
+  it("matches FOB and EXW offers against compatible payment terms", () => {
+    const exwOffer = makeOffer({
+      id: "offer-exw",
+      originCountry: "Kenya",
+      destinations: ["UAE"],
+      incoterms: ["EXW", "FOB"],
+      fobExwPaymentTerms: "Cash / Instant Wire or USDT after Assay",
+    });
+
+    const exact = scoreOffer(
+      {
+        destination: "UAE",
+        originCountry: "Kenya",
+        incoterm: "EXW",
+        fobExwPaymentPref: "USDT / Escrow Settlement after Assay",
+      },
+      exwOffer
+    );
+    expect(exact.procedureScore).toBe(20);
+    expect(exact.score).toBe(100);
+  });
+});
+
+describe("Confidentiality, Sanitization & PDF Generation", () => {
+  it("strips seller details and hides pricing unless showPriceToBuyer is true", () => {
+    const adminOffer: AdminOfferDTO = {
+      ...makeOffer(),
+      validityText: "14 days",
+      purityRange: "94–96%",
+      pricingBasis: "LBMA minus 7% Secret",
+      showPriceToBuyer: false,
+      sellerName: "TOP SECRET EXPORTER LLC",
+      sellerContactName: "John Secret",
+      sellerPhone: "+233 55 999 8888",
+      sellerEmail: "secret@exporter.gh",
+      sellerAddress: "123 Vault Lane, Accra",
+      sellerNotes: "Private WhatsApp contact",
+      publishSellerName: false,
+      description: "Verified Ghanaian gold doré lot.",
+      termsAndConditions: "Standard FCA Dubai terms.",
+      documentation: ["Certificate of Origin", "Export Permit"],
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const pub = toPublicOffer(adminOffer);
+    expect(pub.pricingBasis).toBeNull();
+    expect(pub.whitelistedSellerName).toBeNull();
+    expect(JSON.stringify(pub)).not.toContain("TOP SECRET EXPORTER");
+    expect(JSON.stringify(pub)).not.toContain("+233 55 999 8888");
+    expect(JSON.stringify(pub)).not.toContain("secret@exporter.gh");
+  });
+
+  it("generates a valid A4 PDF buffer with zero seller identity leakage", async () => {
+    const adminOffer: AdminOfferDTO = {
+      ...makeOffer(),
+      validityText: "14 days from issue",
+      purityRange: "94–97%",
+      pricingBasis: "LBMA minus 6% Net",
+      showPriceToBuyer: true,
+      sellerName: "CONFIDENTIAL_SELLER_XYZ",
+      sellerContactName: "Private Contact",
+      sellerPhone: "+256 77 123 4567",
+      sellerEmail: "hidden@seller.ug",
+      sellerAddress: "Vault 9",
+      sellerNotes: "Internal note",
+      publishSellerName: false,
+      description: "High-purity African Gold Doré consignment.",
+      termsAndConditions: "1. Refinery assay.\n2. MT103 wire settlement.",
+      documentation: ["Certificate of Origin", "Independent Assay Report"],
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const pdfBytes = await generateOfferPdf({
+      offer: toPublicOffer(adminOffer),
+      buyerCompany: "Helvetia Bullion AG",
+      matchScore: 100,
+    });
+
+    const header = Buffer.from(pdfBytes.slice(0, 5)).toString("ascii");
+    expect(header).toBe("%PDF-");
+    expect(pdfBytes.byteLength).toBeGreaterThan(2000);
+    const fullText = Buffer.from(pdfBytes).toString("latin1");
+    expect(fullText).not.toContain("CONFIDENTIAL_SELLER_XYZ");
+    expect(fullText).not.toContain("hidden@seller.ug");
+  });
+
+  it("sanitizes HTML tags and validates conditional wizard rules", () => {
+    expect(sanitizeText("<b>Hello</b> <script>alert(1)</script> Gold")).toBe(
+      "Hello alert(1) Gold"
+    );
+
+    const missingRefinery = buyerSubmissionSchema.safeParse({
+      destination: "UAE",
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(missingRefinery.success).toBe(false);
+
+    const missingCifProc = buyerSubmissionSchema.safeParse({
+      destination: "UAE",
+      originCountry: "Uganda",
+      incoterm: "CIF",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(missingCifProc.success).toBe(false);
+  });
+});

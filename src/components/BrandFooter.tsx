@@ -1,0 +1,120 @@
+import Link from "next/link";
+import { Calendar, Lock } from "lucide-react";
+import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+
+export function RavenSealWatermark({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 240 240"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle
+        cx="120"
+        cy="120"
+        r="110"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <circle
+        cx="120"
+        cy="120"
+        r="96"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeDasharray="4 6"
+      />
+      <circle
+        cx="120"
+        cy="120"
+        r="72"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      {/* Stylized architectural raven silhouette + circuit wing accents */}
+      <path
+        d="M84 166 C88 140, 96 112, 114 96 C122 89, 136 86, 150 91 L168 97 L153 105 C154 118, 148 134, 134 148 L156 164 L132 162 L120 174 L112 160 L84 166 Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M116 116 L132 126 L124 142"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
+      <circle cx="137" cy="98" r="2.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function BrandFooter() {
+  return (
+    <footer className="relative overflow-hidden border-t border-[#C5A059]/35 bg-[#071120] py-12">
+      {/* Subtle architectural raven-seal watermark */}
+      <RavenSealWatermark className="pointer-events-none absolute -right-12 -bottom-16 h-64 w-64 text-[#C5A059]/[0.045]" />
+
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/faber.png"
+                alt="A-B-Sy FABER Consulting"
+                className="h-12 w-12 rounded-lg border border-[#C5A059]/40 bg-[#0A192F] object-contain p-0.5"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logos/taskforce.png"
+                alt="Gold Processing Taskforce"
+                className="h-12 w-12 rounded-full border border-[#C5A059]/45 bg-[#0A192F] object-contain p-0.5"
+              />
+            </div>
+            <div>
+              <p className="font-heading text-lg font-semibold text-[#F5EDD8]">
+                A-B-Sy FABER Consulting
+              </p>
+              <p className="font-label text-[10px] text-[#C5A059]">
+                In cooperation with the Gold Processing Taskforce
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <a
+              href={DEFAULT_BOOKING_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-gold-outline inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-[11px]"
+            >
+              <Calendar className="h-3.5 w-3.5 text-[#D4AF37]" />
+              Schedule Consultation
+            </a>
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 text-xs text-[#F5EDD8]/60 transition-colors hover:text-[#E6C888]"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              Administrator Login
+            </Link>
+          </div>
+        </div>
+
+        <div className="gold-rule my-7 opacity-60" />
+
+        <div className="flex flex-col justify-between gap-4 text-xs leading-relaxed text-[#F5EDD8]/60 md:flex-row md:items-center">
+          <p className="max-w-3xl">
+            This platform provides structured introductions to verified Gold Doré supply
+            opportunities published via the Gold Processing Taskforce channel. Full
+            commercial terms, seller identity, KYC/CIS documentation, and Sale &amp;
+            Purchase Agreements are disclosed exclusively after a scheduled consultation.
+          </p>
+          <p className="shrink-0 font-label text-[10px] text-[#C5A059]/75">
+            &copy; {new Date().getFullYear()} A-B-Sy FABER Consulting
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

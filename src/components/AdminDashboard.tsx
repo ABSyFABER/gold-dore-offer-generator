@@ -1,0 +1,862 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  Archive,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Edit3,
+  FileText,
+  Inbox,
+  Layers,
+  Lock,
+  LogOut,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
+import {
+  OFFER_STATUSES,
+  getCifProcedureShortLabel,
+} from "@/lib/constants";
+import type { AdminOfferDTO } from "@/lib/offers";
+import type { RefineryOption } from "./BuyerWizard";
+import { OfferFormModal } from "./OfferFormModal";
+
+export interface AdminLeadDTO {
+  id: string;
+  buyerName: string;
+  buyerCompany: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  destination: string;
+  customDestination: string | null;
+  originCountry: string;
+  incoterm: string;
+  fcaRefinery: string | null;
+  cifProcedure: string | null;
+  fobExwPaymentPref: string | null;
+  quantityKg: number | null;
+  priceBasisNote: string | null;
+  purityExpectation: string | null;
+  timeline: string | null;
+  remarks: string | null;
+  bestMatchScore: number;
+  isUnmatched: boolean;
+  createdAt: string;
+  bestOffer: {
+    id: string;
+    referenceCode: string;
+    title: string;
+    originCountry: string;
+  } | null;
+  matchScores: Array<{
+    id: string;
+    score: number;
+    originScore: number;
+    destinationScore: number;
+    incotermScore: number;
+    procedureScore: number;
+    quantityBonus: number;
+    isMatch: boolean;
+    offer: {
+      id: string;
+      referenceCode: string;
+      title: string;
+      originCountry: string;
+    };
+  }>;
+}
+
+interface AdminDashboardProps {
+  initialOffers: AdminOfferDTO[];
+  initialLeads: AdminLeadDTO[];
+  refineries: RefineryOption[];
+}
+
+export function AdminDashboard({
+  initialOffers,
+  initialLeads,
+  refineries,
+}: AdminDashboardProps) {
+  const router = useRouter();
+  const [offers, setOffers] = useState<AdminOfferDTO[]>(initialOffers);
+  const [leads, setLeads] = useState<AdminLeadDTO[]>(initialLeads);
+  const [activeTab, setActiveTab] = useState<"offers" | "leads">("offers");
+
+  // Offer filters & modal state
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [offerQuery, setOfferQuery] = useState("");
+  const [editingOffer, setEditingOffer] = useState<AdminOfferDTO | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Lead filters & expanded rows
+  const [leadFilter, setLeadFilter] = useState<"ALL" | "MATCHED" | "UNMATCHED">(
+    "ALL"
+  );
+  const [expandedLeadId, setExpandedLeadId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const stats = useMemo(() => {
+    const published = offers.filter((o) => o.status === "PUBLISHED").length;
+    const totalLeads = leads.length;
+    const unmatchedLeads = leads.filter((l) => l.isUnmatched).length;
+    const matchedLeads = totalLeads - unmatchedLeads;
+    const matchRate =
+      totalLeads > 0 ? Math.round((matchedLeads / totalLeads) * 100) : 0;
+    return { published, totalOffers: offers.length, totalLeads, unmatchedLeads, matchRate };
+  }, [offers, leads]);
+
+  const suggestedRefCode = useMemo(() => {
+    const year = new Date().getFullYear();
+    const nextNum = String(offers.length + 1).padStart(3, "0");
+    return `GPT-OFFER-${year}-${nextNum}`;
+  }, [offers.length]);
+
+  const filteredOffers = useMemo(() => {
+    const q = offerQuery.trim().toLowerCase();
+    return offers.filter((o) => {
+      if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        o.referenceCode.toLowerCase().includes(q) ||
+        o.title.toLowerCase().includes(q) ||
+        o.originCountry.toLowerCase().includes(q) ||
+        o.sellerName.toLowerCase().includes(q) ||
+        o.destinations.some((d) => d.toLowerCase().includes(q))
+      );
+    });
+  }, [offers, statusFilter, offerQuery]);
+
+  const filteredLeads = useMemo(() => {
+    return leads.filter((l) => {
+      if (leadFilter === "MATCHED") return !l.isUnmatched;
+      if (leadFilter === "UNMATCHED") return l.isUnmatched;
+      return true;
+    });
+  }, [leads, leadFilter]);
+
+  const refreshData = async () => {
+    const [offersRes, leadsRes] = await Promise.all([
+      fetch("/api/admin/offers"),
+      fetch("/api/admin/leads"),
+    ]);
+    if (offersRes.status === 401 || leadsRes.status === 401) {
+      router.push("/admin/login");
+      return;
+    }
+    if (offersRes.ok) {
+      const oData = (await offersRes.json()) as { offers: AdminOfferDTO[] };
+      setOffers(oData.offers);
+    }
+    if (leadsRes.ok) {
+      const lData = (await leadsRes.json()) as { leads: AdminLeadDTO[] };
+      setLeads(lData.leads);
+    }
+  };
+
+  const handleQuickStatus = async (offerId: string, newStatus: string) => {
+    setBusyId(offerId);
+    try {
+      const res = await fetch(`/api/admin/offers/${offerId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        await refreshData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteOffer = async (offer: AdminOfferDTO) => {
+    if (
+      !window.confirm(
+        `Permanently delete offer ${offer.referenceCode} (${offer.title})?`
+      )
+    ) {
+      return;
+    }
+    setBusyId(offer.id);
+    try {
+      const res = await fetch(`/api/admin/offers/${offer.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        await refreshData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  };
+
+  const exportInternalOffersCsv = () => {
+    const headers = [
+      "Reference",
+      "Status",
+      "Title",
+      "Origin",
+      "Destinations",
+      "Incoterms",
+      "QtyMinKg",
+      "QtyMaxKg",
+      "Purity",
+      "PricingBasis",
+      "ShowPriceToBuyer",
+      "SellerName (CONFIDENTIAL)",
+      "SellerContact",
+      "SellerPhone",
+      "SellerEmail",
+      "MatchCount",
+      "LeadCount",
+    ];
+    const escape = (val: unknown) =>
+      `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+    const rows = offers.map((o) =>
+      [
+        o.referenceCode,
+        o.status,
+        o.title,
+        o.originCountry,
+        o.destinations.join("; "),
+        o.incoterms.join("; "),
+        o.quantityMinKg,
+        o.quantityMaxKg,
+        o.purityRange,
+        o.pricingBasis,
+        o.showPriceToBuyer,
+        o.sellerName,
+        o.sellerContactName,
+        o.sellerPhone,
+        o.sellerEmail,
+        o.matchCount ?? 0,
+        o.leadCount ?? 0,
+      ]
+        .map(escape)
+        .join(",")
+    );
+
+    const csv = [headers.map(escape).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `FABER-Internal-Offers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      {/* Top Admin Header */}
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="font-label text-[10px] text-[#C5A059]">
+            A-B-Sy FABER Consulting &middot; Offer &amp; Lead Console
+          </p>
+          <h1 className="font-heading mt-1 text-3xl font-bold text-[#F5EDD8]">
+            Gold Processing Taskforce Admin
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            id="create-offer-btn"
+            type="button"
+            onClick={() => {
+              setEditingOffer(null);
+              setIsModalOpen(true);
+            }}
+            className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+          >
+            <Plus className="h-4 w-4" />
+            New Offer
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="btn-gold-outline inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Published Offers"
+          value={String(stats.published)}
+          sub={`${stats.totalOffers} total in registry`}
+        />
+        <StatCard
+          label="Buyer Leads"
+          value={String(stats.totalLeads)}
+          sub="All wizard submissions"
+        />
+        <StatCard
+          label="Unmatched Demand"
+          value={String(stats.unmatchedLeads)}
+          sub="Leads below 75% threshold"
+          highlight={stats.unmatchedLeads > 0 ? "amber" : undefined}
+        />
+        <StatCard
+          label="Offer Match Rate"
+          value={`${stats.matchRate}%`}
+          sub="Leads qualifying >= 75%"
+        />
+      </div>
+
+      {/* Tab Switcher */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#C5A059]/30 pb-3">
+        <div className="flex items-center gap-2">
+          <button
+            id="tab-offers"
+            type="button"
+            onClick={() => setActiveTab("offers")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-label transition-colors ${
+              activeTab === "offers"
+                ? "border border-[#D4AF37] bg-[#C5A059]/20 text-[#FFF7E4]"
+                : "border border-transparent text-[#F5EDD8]/70 hover:text-[#E6C888]"
+            }`}
+          >
+            <Layers className="h-4 w-4 text-[#D4AF37]" />
+            Offers ({offers.length})
+          </button>
+          <button
+            id="tab-leads"
+            type="button"
+            onClick={() => setActiveTab("leads")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-label transition-colors ${
+              activeTab === "leads"
+                ? "border border-[#D4AF37] bg-[#C5A059]/20 text-[#FFF7E4]"
+                : "border border-transparent text-[#F5EDD8]/70 hover:text-[#E6C888]"
+            }`}
+          >
+            <Inbox className="h-4 w-4 text-[#D4AF37]" />
+            Lead Inbox ({leads.length})
+            {stats.unmatchedLeads > 0 && (
+              <span className="ml-1 rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                {stats.unmatchedLeads} unmatched
+              </span>
+            )}
+          </button>
+        </div>
+
+        {activeTab === "offers" && (
+          <button
+            type="button"
+            onClick={exportInternalOffersCsv}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#C5A059]/35 bg-[#0A192F] px-3 py-2 text-xs text-[#E6C888] hover:border-[#D4AF37]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Internal CSV Export (incl. Seller Info)
+          </button>
+        )}
+      </div>
+
+      {/* TAB 1: OFFERS LIST */}
+      {activeTab === "offers" && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C5A059]/75" />
+              <input
+                type="text"
+                value={offerQuery}
+                onChange={(e) => setOfferQuery(e.target.value)}
+                placeholder="Search reference, title, origin, seller..."
+                className="faber-input w-full py-2.5 pl-10 pr-4 text-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {["ALL", ...OFFER_STATUSES].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-md border px-3 py-1.5 font-label text-[10px] transition-colors ${
+                    statusFilter === st
+                      ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
+                      : "border-[#C5A059]/25 bg-[#0A192F] text-[#F5EDD8]/70 hover:border-[#C5A059]/60"
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3.5">
+            {filteredOffers.length === 0 ? (
+              <div className="faber-panel rounded-xl p-10 text-center text-sm text-[#F5EDD8]/65">
+                No offers match the current filter.
+              </div>
+            ) : (
+              filteredOffers.map((offer) => (
+                <div
+                  key={offer.id}
+                  className="faber-panel rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
+                >
+                  <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="font-label rounded border border-[#C5A059]/45 bg-[#0A1628] px-2.5 py-0.5 text-[10px] text-[#E6C888]">
+                          {offer.referenceCode}
+                        </span>
+                        <StatusBadge status={offer.status} />
+                        <span className="text-xs text-[#F5EDD8]/55">
+                          Published{" "}
+                          {new Date(offer.publicationDate).toLocaleDateString(
+                            "en-GB"
+                          )}
+                        </span>
+                        {offer.showPriceToBuyer ? (
+                          <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                            Price Visible
+                          </span>
+                        ) : (
+                          <span className="rounded bg-[#0A1628] px-2 py-0.5 text-[10px] text-[#F5EDD8]/55">
+                            Price Confidential
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="font-heading text-xl font-semibold text-[#F5EDD8]">
+                        {offer.title}
+                      </h3>
+
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#F5EDD8]/80">
+                        <span>
+                          <strong className="text-[#C5A059]">Route:</strong>{" "}
+                          {offer.originCountry} &rarr;{" "}
+                          {offer.destinations.join(", ")}
+                        </span>
+                        <span>
+                          <strong className="text-[#C5A059]">Incoterms:</strong>{" "}
+                          {offer.incoterms.join(", ")}
+                        </span>
+                        <span>
+                          <strong className="text-[#C5A059]">Qty:</strong>{" "}
+                          {offer.quantityMinKg}–{offer.quantityMaxKg} kg
+                        </span>
+                        <span>
+                          <strong className="text-[#C5A059]">Purity:</strong>{" "}
+                          {offer.purityRange}
+                        </span>
+                      </div>
+
+                      {/* Internal confidential seller line */}
+                      <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-950/20 px-3 py-1 text-xs text-amber-200/90">
+                        <Lock className="h-3 w-3 text-amber-300" />
+                        <span>
+                          <strong>Seller (Internal):</strong> {offer.sellerName}
+                          {offer.sellerContactName
+                            ? ` · ${offer.sellerContactName}`
+                            : ""}
+                          {offer.sellerPhone ? ` · ${offer.sellerPhone}` : ""}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Right side: metrics & actions */}
+                    <div className="flex flex-col items-start gap-3 lg:items-end">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg border border-[#C5A059]/25 bg-[#081326] px-3 py-1.5 text-center">
+                          <p className="font-label text-[9px] text-[#C5A059]">
+                            Matches
+                          </p>
+                          <p className="text-base font-bold text-[#E6C888]">
+                            {offer.matchCount ?? 0}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-[#C5A059]/25 bg-[#081326] px-3 py-1.5 text-center">
+                          <p className="font-label text-[9px] text-[#C5A059]">
+                            Top Leads
+                          </p>
+                          <p className="text-base font-bold text-[#F5EDD8]">
+                            {offer.leadCount ?? 0}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Change status for ${offer.referenceCode}`}
+                          disabled={busyId === offer.id}
+                          value={offer.status}
+                          onChange={(e) =>
+                            handleQuickStatus(offer.id, e.target.value)
+                          }
+                          className="faber-input px-2.5 py-1.5 text-xs"
+                        >
+                          {OFFER_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+
+                        <a
+                          href={`/api/offers/${offer.id}/pdf?preview=1`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#C5A059]/35 bg-[#0A1628] px-2.5 py-1.5 text-xs text-[#E6C888] hover:border-[#D4AF37]"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          PDF
+                        </a>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingOffer(offer);
+                            setIsModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#C5A059]/35 bg-[#0A1628] px-2.5 py-1.5 text-xs text-[#F5EDD8] hover:border-[#D4AF37]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+
+                        {offer.status !== "ARCHIVED" && (
+                          <button
+                            type="button"
+                            disabled={busyId === offer.id}
+                            onClick={() =>
+                              handleQuickStatus(offer.id, "ARCHIVED")
+                            }
+                            title="Archive offer"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#C5A059]/25 bg-[#0A1628] px-2.5 py-1.5 text-xs text-[#F5EDD8]/70 hover:border-amber-400/50 hover:text-amber-200"
+                          >
+                            <Archive className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={busyId === offer.id}
+                          onClick={() => handleDeleteOffer(offer)}
+                          title="Delete offer"
+                          className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-950/30 px-2.5 py-1.5 text-xs text-red-300 hover:border-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: LEAD INBOX */}
+      {activeTab === "leads" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "ALL", label: `All Leads (${leads.length})` },
+                {
+                  id: "MATCHED",
+                  label: `Matched >= 75% (${stats.totalLeads - stats.unmatchedLeads})`,
+                },
+                {
+                  id: "UNMATCHED",
+                  label: `Unmatched Demand (${stats.unmatchedLeads})`,
+                },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setLeadFilter(f.id)}
+                className={`rounded-md border px-3.5 py-1.5 font-label text-[10px] transition-colors ${
+                  leadFilter === f.id
+                    ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
+                    : "border-[#C5A059]/25 bg-[#0A192F] text-[#F5EDD8]/70 hover:border-[#C5A059]/60"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredLeads.length === 0 ? (
+            <div className="faber-panel rounded-xl p-10 text-center text-sm text-[#F5EDD8]/65">
+              No buyer submissions recorded yet.
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {filteredLeads.map((lead) => {
+                const expanded = expandedLeadId === lead.id;
+                return (
+                  <div key={lead.id} className="faber-panel rounded-xl p-5">
+                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h3 className="font-heading text-lg font-semibold text-[#F5EDD8]">
+                            {lead.buyerName} &mdash;{" "}
+                            <span className="text-[#E6C888]">
+                              {lead.buyerCompany}
+                            </span>
+                          </h3>
+                          {lead.isUnmatched ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                              <AlertTriangle className="h-3 w-3" />
+                              Unmatched Demand ({lead.bestMatchScore}%)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Matched ({lead.bestMatchScore}%)
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-[#F5EDD8]/70">
+                          {lead.buyerEmail} &middot; {lead.buyerPhone} &middot;{" "}
+                          {new Date(lead.createdAt).toLocaleString("en-GB")}
+                        </p>
+
+                        <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                          <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#E6C888]">
+                            {lead.originCountry} &rarr;{" "}
+                            {lead.destination === "Other" &&
+                            lead.customDestination
+                              ? `Other (${lead.customDestination})`
+                              : lead.destination}
+                          </span>
+                          <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#F5EDD8]">
+                            {lead.incoterm}
+                          </span>
+                          {lead.fcaRefinery && (
+                            <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#F5EDD8]/85">
+                              Refinery: {lead.fcaRefinery}
+                            </span>
+                          )}
+                          {lead.cifProcedure && (
+                            <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#F5EDD8]/85">
+                              CIF: {getCifProcedureShortLabel(lead.cifProcedure)}
+                            </span>
+                          )}
+                          {lead.quantityKg && (
+                            <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#F5EDD8]/85">
+                              Qty: {lead.quantityKg} kg
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-start gap-2 md:items-end">
+                        {lead.bestOffer ? (
+                          <div className="text-xs md:text-right">
+                            <p className="font-label text-[9px] text-[#C5A059]">
+                              Best Matched Offer
+                            </p>
+                            <p className="font-medium text-[#E6C888]">
+                              {lead.bestOffer.referenceCode}
+                            </p>
+                            <p className="text-[#F5EDD8]/65">
+                              {lead.bestOffer.title}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-amber-200/80">
+                            Requires manual sourcing call
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedLeadId(expanded ? null : lead.id)
+                          }
+                          className="inline-flex items-center gap-1 text-xs text-[#E6C888] hover:text-[#FFD700]"
+                        >
+                          {expanded ? (
+                            <>
+                              <ChevronUp className="h-3.5 w-3.5" /> Hide details
+                            </>
+                          ) : (
+                            <>
+                              <ChevronDown className="h-3.5 w-3.5" /> Inspect
+                              scores &amp; notes
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {expanded && (
+                      <div className="mt-4 space-y-3 border-t border-[#C5A059]/20 pt-4 text-xs">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                          <DetailPair
+                            label="Purity Expectation"
+                            value={lead.purityExpectation || "Not specified"}
+                          />
+                          <DetailPair
+                            label="Price Basis Note"
+                            value={lead.priceBasisNote || "Not specified"}
+                          />
+                          <DetailPair
+                            label="Timeline"
+                            value={lead.timeline || "Not specified"}
+                          />
+                          <DetailPair
+                            label="FOB/EXW Payment Pref"
+                            value={lead.fobExwPaymentPref || "N/A"}
+                          />
+                        </div>
+                        {lead.remarks && (
+                          <div className="rounded-lg border border-[#C5A059]/20 bg-[#081326] p-3">
+                            <p className="font-label text-[9px] text-[#C5A059]">
+                              Buyer Remarks
+                            </p>
+                            <p className="mt-1 text-[#F5EDD8]/85">
+                              {lead.remarks}
+                            </p>
+                          </div>
+                        )}
+                        {lead.matchScores.length > 0 && (
+                          <div>
+                            <p className="font-label mb-2 text-[9px] text-[#C5A059]">
+                              Evaluated Offer Scores
+                            </p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {lead.matchScores.map((ms) => (
+                                <div
+                                  key={ms.id}
+                                  className="flex items-center justify-between rounded border border-[#C5A059]/20 bg-[#081326] px-3 py-2"
+                                >
+                                  <div>
+                                    <p className="font-medium text-[#E6C888]">
+                                      {ms.offer.referenceCode} (
+                                      {ms.offer.originCountry})
+                                    </p>
+                                    <p className="text-[11px] text-[#F5EDD8]/60">
+                                      Orig {ms.originScore} · Dest{" "}
+                                      {ms.destinationScore} · Term{" "}
+                                      {ms.incotermScore} · Proc{" "}
+                                      {ms.procedureScore} · Qty +
+                                      {ms.quantityBonus}
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`font-bold ${
+                                      ms.isMatch
+                                        ? "text-emerald-300"
+                                        : "text-[#F5EDD8]/55"
+                                    }`}
+                                  >
+                                    {ms.score}%
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {isModalOpen && (
+        <OfferFormModal
+          offer={editingOffer}
+          refineries={refineries}
+          suggestedRefCode={suggestedRefCode}
+          onClose={() => setIsModalOpen(false)}
+          onSaved={async () => {
+            setIsModalOpen(false);
+            await refreshData();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  sub,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  highlight?: "amber";
+}) {
+  return (
+    <div
+      className={`rounded-xl border p-4 ${
+        highlight === "amber"
+          ? "border-amber-400/50 bg-amber-950/25"
+          : "border-[#C5A059]/35 bg-[#0A192F]/90"
+      }`}
+    >
+      <p className="font-label text-[10px] text-[#C5A059]">{label}</p>
+      <p
+        className={`font-heading mt-1.5 text-3xl font-bold ${
+          highlight === "amber" ? "text-amber-300" : "text-[#F5EDD8]"
+        }`}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-[#F5EDD8]/60">{sub}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  if (status === "PUBLISHED") {
+    return (
+      <span className="rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-0.5 font-label text-[9px] text-emerald-200">
+        Published
+      </span>
+    );
+  }
+  if (status === "DRAFT") {
+    return (
+      <span className="rounded-full border border-amber-400/45 bg-amber-500/20 px-2.5 py-0.5 font-label text-[9px] text-amber-200">
+        Draft
+      </span>
+    );
+  }
+  return (
+    <span className="rounded-full border border-slate-400/35 bg-slate-600/25 px-2.5 py-0.5 font-label text-[9px] text-slate-300">
+      Archived
+    </span>
+  );
+}
+
+function DetailPair({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded border border-[#C5A059]/20 bg-[#081326] p-2.5">
+      <p className="font-label text-[9px] text-[#C5A059]">{label}</p>
+      <p className="mt-0.5 text-[#F5EDD8]/85">{value}</p>
+    </div>
+  );
+}

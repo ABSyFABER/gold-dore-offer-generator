@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+import {
+  DEFAULT_BOOKING_URL,
+  formatCustomCifProcedure,
+} from "@/lib/constants";
 import { createLeadWithScores, listPublishedOffers } from "@/lib/db";
 import { evaluateBuyerRequirements } from "@/lib/matching";
 import { toPublicOffer } from "@/lib/offers";
@@ -30,6 +33,16 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     const isLocalTerm = data.incoterm === "FCA" || data.incoterm === "EXW";
     const resolvedDestination = isLocalTerm ? null : (data.destination ?? null);
+    const cleanedCustomCif =
+      data.incoterm === "CIF" && data.cifProcedure === "CUSTOM"
+        ? sanitizeOptionalText(data.customCifProcedure, 300)
+        : null;
+    const resolvedCifProcedure =
+      data.incoterm === "CIF"
+        ? data.cifProcedure === "CUSTOM" && cleanedCustomCif
+          ? formatCustomCifProcedure(cleanedCustomCif)
+          : (data.cifProcedure ?? null)
+        : null;
 
     const sanitized = {
       destination: resolvedDestination,
@@ -43,10 +56,10 @@ export async function POST(request: NextRequest) {
         data.incoterm === "FCA"
           ? sanitizeOptionalText(data.fcaRefinery, 150)
           : null,
-      cifProcedure: data.incoterm === "CIF" ? data.cifProcedure ?? null : null,
+      cifProcedure: resolvedCifProcedure,
       fobExwPaymentPref:
         data.incoterm === "FOB" || data.incoterm === "EXW"
-          ? sanitizeOptionalText(data.fobExwPaymentPref, 200)
+          ? sanitizeOptionalText(data.fobExwPaymentPref, 300)
           : null,
       quantityKg: data.quantityKg ?? null,
       priceBasisNote: sanitizeOptionalText(data.priceBasisNote, 200),

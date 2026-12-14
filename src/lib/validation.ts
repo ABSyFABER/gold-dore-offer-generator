@@ -53,7 +53,8 @@ export const buyerSubmissionSchema = z
     incoterm: z.enum(INCOTERM_CODES as [string, ...string[]]),
     fcaRefinery: z.string().max(150).optional().nullable(),
     cifProcedure: z.enum(CIF_CODES as [string, ...string[]]).optional().nullable(),
-    fobExwPaymentPref: z.string().max(200).optional().nullable(),
+    customCifProcedure: z.string().max(300).optional().nullable(),
+    fobExwPaymentPref: z.string().max(300).optional().nullable(),
 
     quantityKg: z
       .union([z.number(), z.string(), z.null(), z.undefined()])
@@ -112,6 +113,17 @@ export const buyerSubmissionSchema = z
         code: z.ZodIssueCode.custom,
         path: ["cifProcedure"],
         message: "Please select a CIF financial procedure.",
+      });
+    }
+    if (
+      data.incoterm === "CIF" &&
+      data.cifProcedure === "CUSTOM" &&
+      sanitizeText(data.customCifProcedure, 300).length < 3
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["customCifProcedure"],
+        message: "Please enter your custom procedure preference.",
       });
     }
   });

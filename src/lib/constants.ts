@@ -86,9 +86,21 @@ export const CIF_PROCEDURES = [
     description:
       "Seller sells 10% of the consignment via Cash and Carry or Test and Pay and uses that revenue to deliver the remaining 90% DAP to the buyer's destination; buyer pays after final assay at the refinery of their choice.",
   },
+  {
+    code: "CUSTOM",
+    label: "Custom Procedure Preference",
+    shortLabel: "Custom / Financier Procedure",
+    description:
+      "Specify your preferred settlement, banking, or trade-finance procedure. Custom financier procedures are available upon request.",
+  },
 ] as const;
 
 export type CifProcedureCode = (typeof CIF_PROCEDURES)[number]["code"];
+
+export const CUSTOM_CIF_PROCEDURE_PREFIX = "CUSTOM:";
+
+export const CUSTOM_FINANCIER_NOTE =
+  "Custom financier procedures are available upon request.";
 
 export const FOB_EXW_PAYMENT_OPTIONS = [
   "Standard (Compatible with Offer Terms)",
@@ -136,12 +148,39 @@ export function getIncotermLabel(code: string): string {
   return item ? item.label : code;
 }
 
+export function formatCustomCifProcedure(detail: string): string {
+  const cleaned = detail.trim();
+  return cleaned ? `${CUSTOM_CIF_PROCEDURE_PREFIX} ${cleaned}` : "CUSTOM";
+}
+
+export function parseCustomCifProcedure(
+  value: string | null | undefined
+): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (trimmed === "CUSTOM") return "";
+  if (trimmed.toUpperCase().startsWith(CUSTOM_CIF_PROCEDURE_PREFIX)) {
+    return trimmed.slice(CUSTOM_CIF_PROCEDURE_PREFIX.length).trim();
+  }
+  return null;
+}
+
 export function getCifProcedureLabel(code: string): string {
+  const customDetail = parseCustomCifProcedure(code);
+  if (customDetail !== null) {
+    return customDetail
+      ? `Custom Procedure: ${customDetail}`
+      : "Custom Procedure Preference";
+  }
   const item = CIF_PROCEDURES.find((p) => p.code === code);
   return item ? item.label : code;
 }
 
 export function getCifProcedureShortLabel(code: string): string {
+  const customDetail = parseCustomCifProcedure(code);
+  if (customDetail !== null) {
+    return customDetail ? `Custom: ${customDetail}` : "Custom / Financier Procedure";
+  }
   const item = CIF_PROCEDURES.find((p) => p.code === code);
   return item ? item.shortLabel : code;
 }

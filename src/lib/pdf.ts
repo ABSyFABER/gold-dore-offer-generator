@@ -480,8 +480,8 @@ export async function generateOfferPdf(
   }
   const proceduresFormatted =
     procedureParts.length > 0
-      ? procedureParts.join("  |  ")
-      : "Standard verified assay & settlement protocol";
+      ? `${procedureParts.join("  |  ")}  --  Note: Custom financier procedures are available upon request.`
+      : "Standard verified assay & settlement protocol. Custom financier procedures are available upon request.";
 
   const summaryRows: Array<{ label: string; value: string; fullWidth?: boolean }> = [
     { label: "Origin Country", value: offer.originCountry },

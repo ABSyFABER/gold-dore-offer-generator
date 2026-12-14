@@ -1,4 +1,4 @@
-import { MATCH_THRESHOLD } from "./constants";
+import { MATCH_THRESHOLD, parseCustomCifProcedure } from "./constants";
 
 export interface MatchableOffer {
   id: string;
@@ -24,6 +24,7 @@ export interface BuyerRequirement {
   incoterm: string;
   fcaRefinery?: string | null;
   cifProcedure?: string | null;
+  customCifProcedure?: string | null;
   fobExwPaymentPref?: string | null;
   quantityKg?: number | null;
   priceBasisNote?: string | null;
@@ -255,16 +256,42 @@ function scoreProcedure(
   }
 
   if (term === "CIF") {
-    const requestedProc = (req.cifProcedure ?? "").trim().toUpperCase();
+    const rawProc = (req.cifProcedure ?? "").trim();
+    const requestedProc = rawProc.toUpperCase();
     if (!requestedProc) {
       return { score: 0, reason: "No CIF procedure specified" };
     }
 
     const offerProcs = offer.cifProcedures.map((p) => p.trim().toUpperCase());
+    const customDetail =
+      parseCustomCifProcedure(rawProc) ??
+      (requestedProc === "CUSTOM" ? (req.customCifProcedure ?? "").trim() : null);
+
+    if (customDetail !== null) {
+      const label = customDetail || req.customCifProcedure?.trim() || "custom structure";
+      if (offerProcs.includes("CUSTOM")) {
+        return {
+          score: maxPoints,
+          reason: `Offer supports custom / financier CIF procedures (${label})`,
+        };
+      }
+      return {
+        score: 0,
+        reason: `Custom CIF procedure requested (${label}) — custom financier procedures available upon request during consultation`,
+      };
+    }
+
     if (offerProcs.includes(requestedProc)) {
       return {
         score: maxPoints,
         reason: `Supported CIF procedure match (${requestedProc})`,
+      };
+    }
+
+    if (offerProcs.includes("CUSTOM")) {
+      return {
+        score: partialTermsScore,
+        reason: `Offer supports custom / financier CIF procedures (subject to confirmation)`,
       };
     }
 

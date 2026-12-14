@@ -430,5 +430,78 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       buyerPhone: "+971 50 111 2222",
     });
     expect(missingCifProc.success).toBe(false);
+
+    const customCifMissingText = buyerSubmissionSchema.safeParse({
+      destination: "UAE",
+      originCountry: "Uganda",
+      incoterm: "CIF",
+      cifProcedure: "CUSTOM",
+      customCifProcedure: "  ",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(customCifMissingText.success).toBe(false);
+
+    const customCifValid = buyerSubmissionSchema.safeParse({
+      destination: "UAE",
+      originCountry: "Uganda",
+      incoterm: "CIF",
+      cifProcedure: "CUSTOM",
+      customCifProcedure: "Financier-backed escrowed MT103",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(customCifValid.success).toBe(true);
+  });
+
+  it("scores custom CIF procedures properly against CUSTOM-enabled and standard CIF offers", () => {
+    const customSupportedOffer = makeOffer({
+      id: "offer-cif-custom",
+      originCountry: "Uganda",
+      destinations: ["UAE"],
+      incoterms: ["CIF"],
+      cifProcedures: ["TEN_NINETY", "CUSTOM"],
+    });
+
+    const standardOnlyOffer = makeOffer({
+      id: "offer-cif-std",
+      originCountry: "Uganda",
+      destinations: ["UAE"],
+      incoterms: ["CIF"],
+      cifProcedures: ["SBLC_DLC_BLOCKED_FUNDS"],
+    });
+
+    const matchedCustom = scoreOffer(
+      {
+        destination: "UAE",
+        originCountry: "Uganda",
+        incoterm: "CIF",
+        cifProcedure: "CUSTOM: Financier-backed trade credit",
+      },
+      customSupportedOffer
+    );
+    expect(matchedCustom.procedureScore).toBe(20);
+    expect(matchedCustom.score).toBe(100);
+    expect(matchedCustom.isMatch).toBe(true);
+
+    const fallbackStandard = scoreOffer(
+      {
+        destination: "UAE",
+        originCountry: "Uganda",
+        incoterm: "CIF",
+        cifProcedure: "CUSTOM: Financier-backed trade credit",
+      },
+      standardOnlyOffer
+    );
+    expect(fallbackStandard.procedureScore).toBe(0);
+    expect(fallbackStandard.score).toBe(80);
+    expect(fallbackStandard.isMatch).toBe(true);
+    expect(fallbackStandard.reasons.join(" ")).toContain(
+      "custom financier procedures available upon request"
+    );
   });
 });

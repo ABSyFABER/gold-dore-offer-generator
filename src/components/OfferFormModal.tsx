@@ -513,6 +513,10 @@ export function OfferFormModal({
                     );
                   })}
                 </div>
+                <p className="mt-2 text-[11px] text-[#F5EDD8]/55">
+                  Select &ldquo;Custom / Financier Procedure&rdquo; if this supplier
+                  accommodates bespoke buyer or financier-backed structures upon request.
+                </p>
               </div>
             )}
 

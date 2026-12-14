@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   CIF_PROCEDURES,
+  CUSTOM_FINANCIER_NOTE,
   DEFAULT_BOOKING_URL,
   DESTINATIONS,
   FOB_EXW_PAYMENT_OPTIONS,
@@ -69,7 +70,9 @@ interface WizardFormState {
   fcaRefinerySelect: string;
   fcaRefineryCustom: string;
   cifProcedure: string;
+  customCifProcedure: string;
   fobExwPaymentPref: string;
+  fobExwPaymentCustom: string;
   quantityKg: string;
   priceBasisNote: string;
   purityExpectation: string;
@@ -89,7 +92,9 @@ const INITIAL_STATE: WizardFormState = {
   fcaRefinerySelect: "",
   fcaRefineryCustom: "",
   cifProcedure: "",
+  customCifProcedure: "",
   fobExwPaymentPref: FOB_EXW_PAYMENT_OPTIONS[0],
+  fobExwPaymentCustom: "",
   quantityKg: "",
   priceBasisNote: "",
   purityExpectation: "",
@@ -169,6 +174,11 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       ? form.fcaRefineryCustom.trim()
       : form.fcaRefinerySelect.trim();
 
+  const resolvedFobExwPaymentPref =
+    form.fobExwPaymentPref === "__CUSTOM__"
+      ? form.fobExwPaymentCustom.trim()
+      : form.fobExwPaymentPref;
+
   const validateCurrentStep = (): boolean => {
     setStepError(null);
     if (currentStepKind === "incoterm") {
@@ -197,6 +207,22 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       }
       if (form.incoterm === "CIF" && !form.cifProcedure) {
         setStepError("Please select your preferred CIF financial procedure.");
+        return false;
+      }
+      if (
+        form.incoterm === "CIF" &&
+        form.cifProcedure === "CUSTOM" &&
+        form.customCifProcedure.trim().length < 3
+      ) {
+        setStepError("Please enter your custom procedure preference.");
+        return false;
+      }
+      if (
+        (form.incoterm === "FOB" || form.incoterm === "EXW") &&
+        form.fobExwPaymentPref === "__CUSTOM__" &&
+        form.fobExwPaymentCustom.trim().length < 3
+      ) {
+        setStepError("Please enter your custom procedure or payment preference.");
         return false;
       }
     }
@@ -253,9 +279,13 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
         incoterm: form.incoterm,
         fcaRefinery: form.incoterm === "FCA" ? resolvedFcaRefinery : null,
         cifProcedure: form.incoterm === "CIF" ? form.cifProcedure : null,
+        customCifProcedure:
+          form.incoterm === "CIF" && form.cifProcedure === "CUSTOM"
+            ? form.customCifProcedure.trim()
+            : null,
         fobExwPaymentPref:
           form.incoterm === "FOB" || form.incoterm === "EXW"
-            ? form.fobExwPaymentPref
+            ? resolvedFobExwPaymentPref
             : null,
         quantityKg: form.quantityKg.trim() ? Number(form.quantityKg) : null,
         priceBasisNote: form.priceBasisNote.trim() || null,
@@ -790,6 +820,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       }
                       if (term.code !== "CIF") {
                         updateField("cifProcedure", "");
+                        updateField("customCifProcedure", "");
+                      }
+                      if (term.code !== "FOB" && term.code !== "EXW") {
+                        updateField("fobExwPaymentCustom", "");
                       }
                       if (term.code === "FCA" || term.code === "EXW") {
                         updateField("destination", "");
@@ -1050,6 +1084,13 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       />
                     </div>
                   )}
+
+                  <div className="rounded-lg border border-[#C5A059]/30 bg-[#081326]/75 px-4 py-3 text-xs text-[#F5EDD8]/80">
+                    <span className="font-semibold text-[#E6C888]">
+                      Note:
+                    </span>{" "}
+                    {CUSTOM_FINANCIER_NOTE}
+                  </div>
                 </div>
               </div>
             )}
@@ -1065,7 +1106,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                   </h2>
                   <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
                     Choose the CIF security &amp; settlement structure your desk is
-                    prepared to execute.
+                    prepared to execute, or enter a custom procedure preference below.
                   </p>
                 </div>
 
@@ -1108,6 +1149,46 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     );
                   })}
                 </div>
+
+                {form.cifProcedure === "CUSTOM" && (
+                  <div className="animate-step-reveal mt-5 rounded-xl border border-[#D4AF37]/45 bg-[#081326]/90 p-5">
+                    <label
+                      htmlFor="custom-cif-procedure-input"
+                      className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                    >
+                      Specify Your Custom Procedure Preference *
+                    </label>
+                    <textarea
+                      id="custom-cif-procedure-input"
+                      rows={3}
+                      maxLength={300}
+                      value={form.customCifProcedure}
+                      onChange={(e) =>
+                        updateField("customCifProcedure", e.target.value)
+                      }
+                      placeholder="e.g., Financier-backed trade credit, escrowed MT103 after final refinery assay, bank-to-bank DLC with specific terms..."
+                      className="faber-input w-full px-4 py-3 text-sm"
+                    />
+                    <p className="mt-1.5 text-xs text-[#F5EDD8]/60">
+                      Describe your preferred settlement, banking, or financier structure
+                      (max 300 characters).
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#C5A059]/40 bg-[#081326]/85 p-4">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF37]" />
+                  <div className="text-xs leading-relaxed text-[#F5EDD8]/80">
+                    <p className="font-semibold text-[#E6C888]">
+                      {CUSTOM_FINANCIER_NOTE}
+                    </p>
+                    <p className="mt-0.5 text-[#F5EDD8]/65">
+                      If you require a tailored trade-finance or financier-backed CIF
+                      arrangement, select &ldquo;Custom Procedure Preference&rdquo; above
+                      or discuss your structure directly on a scheduled consultation call.
+                    </p>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1136,8 +1217,11 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-[#F5EDD8]/70">
                         You may leave the settlement preference on Standard to match
-                        all compatible seller terms, or indicate a specific preference
-                        below.
+                        all compatible seller terms, or specify a custom procedure
+                        preference below.{" "}
+                        <span className="font-medium text-[#E6C888]">
+                          {CUSTOM_FINANCIER_NOTE}
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -1147,7 +1231,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       htmlFor="fob-exw-payment-pref"
                       className="font-label mb-2 block text-[11px] text-[#E6C888]"
                     >
-                      Optional Payment Terms Preference
+                      Optional Procedure / Payment Terms Preference
                     </label>
                     <select
                       id="fob-exw-payment-pref"
@@ -1162,8 +1246,33 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                           {opt}
                         </option>
                       ))}
+                      <option value="__CUSTOM__">
+                        Custom Procedure / Payment Preference (Specify manually)
+                      </option>
                     </select>
                   </div>
+
+                  {form.fobExwPaymentPref === "__CUSTOM__" && (
+                    <div className="animate-step-reveal mt-4">
+                      <label
+                        htmlFor="fob-exw-payment-custom"
+                        className="font-label mb-2 block text-[11px] text-[#E6C888]"
+                      >
+                        Specify Custom Procedure / Payment Preference *
+                      </label>
+                      <input
+                        id="fob-exw-payment-custom"
+                        type="text"
+                        maxLength={300}
+                        value={form.fobExwPaymentCustom}
+                        onChange={(e) =>
+                          updateField("fobExwPaymentCustom", e.target.value)
+                        }
+                        placeholder="e.g., Custom financier-backed escrow, staged assay settlement..."
+                        className="faber-input w-full px-4 py-3 text-sm"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1213,9 +1322,18 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               )}
               {form.incoterm === "CIF" && form.cifProcedure && (
                 <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
-                  {getCifProcedureShortLabel(form.cifProcedure)}
+                  {form.cifProcedure === "CUSTOM" && form.customCifProcedure.trim()
+                    ? `Custom: ${form.customCifProcedure.trim()}`
+                    : getCifProcedureShortLabel(form.cifProcedure)}
                 </span>
               )}
+              {(form.incoterm === "FOB" || form.incoterm === "EXW") &&
+                form.fobExwPaymentPref === "__CUSTOM__" &&
+                form.fobExwPaymentCustom.trim() && (
+                  <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
+                    Custom: {form.fobExwPaymentCustom.trim()}
+                  </span>
+                )}
             </div>
 
             {/* Optional Filters Section */}

@@ -34,28 +34,62 @@ function makeOffer(overrides: Partial<MatchableOffer> = {}): MatchableOffer {
 }
 
 describe("Offer Matching Engine", () => {
-  it("scores a perfect 100% match for FCA with matching refinery", () => {
-    const offer = makeOffer();
-    const req: BuyerRequirement = {
-      destination: "UAE",
+  it("FCA: matches when origin market and refinery match, and rejects if either differs", () => {
+    const fcaOffer = makeOffer({
       originCountry: "Ghana",
-      incoterm: "FCA",
-      fcaRefinery: "Emirates Gold",
-    };
+      destinations: ["EU"], // irrelevant for FCA
+      incoterms: ["FCA"],
+      fcaRefineries: ["Emirates Gold", "Gold Coast Refinery"],
+    });
 
-    const result = scoreOffer(req, offer);
-    expect(result.originScore).toBe(25);
-    expect(result.destinationScore).toBe(25);
-    expect(result.incotermScore).toBe(30);
-    expect(result.procedureScore).toBe(20);
-    expect(result.score).toBe(100);
-    expect(result.isMatch).toBe(true);
+    // Exact origin + FCA + exact refinery = 100% (Match)
+    const perfectFca = scoreOffer(
+      {
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Emirates Gold",
+      },
+      fcaOffer
+    );
+    expect(perfectFca.destinationApplicable).toBe(false);
+    expect(perfectFca.originScore).toBe(35);
+    expect(perfectFca.incotermScore).toBe(35);
+    expect(perfectFca.procedureScore).toBe(30);
+    expect(perfectFca.score).toBe(100);
+    expect(perfectFca.isMatch).toBe(true);
+
+    // Exact origin + FCA + different refinery = 70% (+3 qty = 73%) -> NOT a match
+    const wrongRefinery = scoreOffer(
+      {
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Rand Refinery",
+        quantityKg: 50,
+      },
+      fcaOffer
+    );
+    expect(wrongRefinery.procedureScore).toBe(0);
+    expect(wrongRefinery.score).toBe(73);
+    expect(wrongRefinery.isMatch).toBe(false);
+
+    // Wrong origin + FCA + matching refinery = 65% (+3 qty = 68%) -> NOT a match
+    const wrongOrigin = scoreOffer(
+      {
+        originCountry: "Kenya",
+        incoterm: "FCA",
+        fcaRefinery: "Emirates Gold",
+        quantityKg: 50,
+      },
+      fcaOffer
+    );
+    expect(wrongOrigin.originScore).toBe(0);
+    expect(wrongOrigin.score).toBe(68);
+    expect(wrongOrigin.isMatch).toBe(false);
   });
 
   it("caps total score at 100 even when quantity tiebreaker bonus applies", () => {
     const offer = makeOffer({ quantityMinKg: 50, quantityMaxKg: 300 });
     const req: BuyerRequirement = {
-      destination: "UAE",
       originCountry: "Ghana",
       incoterm: "FCA",
       fcaRefinery: "Emirates Gold",
@@ -69,26 +103,7 @@ describe("Offer Matching Engine", () => {
     expect(result.score).toBe(100);
   });
 
-  it("matches exact 75% threshold (25 origin + 0 dest + 30 incoterm + 20 procedure = 75)", () => {
-    const offer = makeOffer({ destinations: ["EU"] });
-    const req: BuyerRequirement = {
-      destination: "Singapore",
-      originCountry: "Ghana",
-      incoterm: "FCA",
-      fcaRefinery: "Kaloti Precious Metals",
-    };
-
-    const result = scoreOffer(req, offer);
-    expect(result.originScore).toBe(25);
-    expect(result.destinationScore).toBe(0);
-    expect(result.incotermScore).toBe(30);
-    expect(result.procedureScore).toBe(20);
-    expect(result.score).toBe(75);
-    expect(result.isMatch).toBe(true);
-  });
-
-  it("rejects offers below the 75% threshold even with partial incoterm and quantity bonus", () => {
-    // Origin (25) + Dest (25) + Partial Incoterm (FCA->EXW = 15) + Procedure (0) = 65; +3 qty = 68 < 75
+  it("rejects offers with mismatched incoterm even with partial incoterm and quantity bonus", () => {
     const offer = makeOffer({
       incoterms: ["EXW"],
       fcaRefineries: [],
@@ -96,7 +111,6 @@ describe("Offer Matching Engine", () => {
       quantityMaxKg: 100,
     });
     const req: BuyerRequirement = {
-      destination: "UAE",
       originCountry: "Ghana",
       incoterm: "FCA",
       fcaRefinery: "Emirates Gold",
@@ -104,13 +118,14 @@ describe("Offer Matching Engine", () => {
     };
 
     const result = scoreOffer(req, offer);
-    expect(result.baseScore).toBe(65);
+    // Origin (35) + Partial Incoterm (FCA->EXW = 15) + Procedure (0) = 50; +3 qty = 53 < 75
+    expect(result.baseScore).toBe(50);
     expect(result.quantityBonus).toBe(3);
-    expect(result.score).toBe(68);
+    expect(result.score).toBe(53);
     expect(result.isMatch).toBe(false);
   });
 
-  it("supports multi-incoterm offers and scores exact CIF procedures accurately", () => {
+  it("CIF: matches when final destination and procedure match (even if origin differs), and rejects if either differs", () => {
     const cifOffer = makeOffer({
       id: "offer-cif",
       originCountry: "Uganda",
@@ -120,7 +135,8 @@ describe("Offer Matching Engine", () => {
       cifProcedures: ["TEN_NINETY", "COLLATERAL"],
     });
 
-    const matchedCif = scoreOffer(
+    // Exact origin + dest + CIF + procedure = 100%
+    const exactAll = scoreOffer(
       {
         destination: "Hong Kong",
         originCountry: "Uganda",
@@ -129,27 +145,59 @@ describe("Offer Matching Engine", () => {
       },
       cifOffer
     );
-    expect(matchedCif.score).toBe(100);
-    expect(matchedCif.isMatch).toBe(true);
+    expect(exactAll.score).toBe(100);
+    expect(exactAll.isMatch).toBe(true);
 
+    // Different origin + matching dest + CIF + matching procedure = 85% -> MATCH!
+    const diffOriginStillMatches = scoreOffer(
+      {
+        destination: "Hong Kong",
+        originCountry: "Ghana",
+        incoterm: "CIF",
+        cifProcedure: "TEN_NINETY",
+      },
+      cifOffer
+    );
+    expect(diffOriginStillMatches.originScore).toBe(0);
+    expect(diffOriginStillMatches.destinationScore).toBe(30);
+    expect(diffOriginStillMatches.incotermScore).toBe(25);
+    expect(diffOriginStillMatches.procedureScore).toBe(30);
+    expect(diffOriginStillMatches.score).toBe(85);
+    expect(diffOriginStillMatches.isMatch).toBe(true);
+
+    // Exact origin + matching dest + CIF + WRONG procedure = 70% (+3 qty = 73%) -> NOT a match
     const wrongProcedureCif = scoreOffer(
       {
         destination: "Hong Kong",
         originCountry: "Uganda",
         incoterm: "CIF",
         cifProcedure: "SBLC_DLC_BLOCKED_FUNDS",
+        quantityKg: 50,
       },
       cifOffer
     );
-    // 25 origin + 25 dest + 30 incoterm + 0 procedure = 80
     expect(wrongProcedureCif.procedureScore).toBe(0);
-    expect(wrongProcedureCif.score).toBe(80);
-    expect(wrongProcedureCif.isMatch).toBe(true);
+    expect(wrongProcedureCif.score).toBe(73);
+    expect(wrongProcedureCif.isMatch).toBe(false);
 
-    // Partial match when buyer wants FOB on a CIF/FCA offer -> closest compatible is CIF (15 pts)
+    // Exact origin + WRONG dest + CIF + matching procedure = 70% (+3 qty = 73%) -> NOT a match
+    const wrongDestinationCif = scoreOffer(
+      {
+        destination: "Singapore",
+        originCountry: "Uganda",
+        incoterm: "CIF",
+        cifProcedure: "TEN_NINETY",
+        quantityKg: 50,
+      },
+      cifOffer
+    );
+    expect(wrongDestinationCif.destinationScore).toBe(0);
+    expect(wrongDestinationCif.score).toBe(73);
+    expect(wrongDestinationCif.isMatch).toBe(false);
+
+    // Partial incoterm (FOB requested on CIF/FCA offer) -> NOT a match
     const partialFob = scoreOffer(
       {
-        destination: "Hong Kong",
         originCountry: "Uganda",
         incoterm: "FOB",
       },
@@ -157,7 +205,7 @@ describe("Offer Matching Engine", () => {
     );
     expect(partialFob.incotermScore).toBe(15);
     expect(partialFob.matchedIncoterm).toBe("CIF");
-    expect(partialFob.score).toBe(65);
+    expect(partialFob.score).toBe(60);
     expect(partialFob.isMatch).toBe(false);
   });
 
@@ -179,7 +227,6 @@ describe("Offer Matching Engine", () => {
 
     const summary = evaluateBuyerRequirements(
       {
-        destination: "UAE",
         originCountry: "Ghana",
         incoterm: "FCA",
         fcaRefinery: "Emirates Gold",
@@ -207,7 +254,6 @@ describe("Offer Matching Engine", () => {
 
     const summary = evaluateBuyerRequirements(
       {
-        destination: "UAE",
         originCountry: "Ghana",
         incoterm: "FCA",
         fcaRefinery: "Emirates Gold",
@@ -220,93 +266,76 @@ describe("Offer Matching Engine", () => {
     expect(summary.alternatives).toHaveLength(3);
   });
 
-  it("matches FOB and EXW offers against compatible payment terms", () => {
-    const exwOffer = makeOffer({
-      id: "offer-exw",
+  it("EXW & FOB: matches whenever origin market matches (regardless of destination or custom terms), and rejects wrong origin", () => {
+    const exwFobOffer = makeOffer({
+      id: "offer-exw-fob",
       originCountry: "Kenya",
-      destinations: ["UAE"],
+      destinations: ["EU"],
       incoterms: ["EXW", "FOB"],
-      fobExwPaymentTerms: "Cash / Instant Wire or USDT after Assay",
+      fobExwPaymentTerms: "Cash / Instant Wire after Assay",
     });
 
-    const exact = scoreOffer(
-      {
-        destination: "UAE",
-        originCountry: "Kenya",
-        incoterm: "EXW",
-        fobExwPaymentPref: "USDT / Escrow Settlement after Assay",
-      },
-      exwOffer
-    );
-    expect(exact.procedureScore).toBe(20);
-    expect(exact.score).toBe(100);
-  });
-
-  it("redistributes weights cleanly (35 Origin / 40 Incoterm / 25 Procedure) when FCA or EXW omits destination", () => {
-    const fcaOffer = makeOffer({
-      originCountry: "Ghana",
-      destinations: ["EU"], // irrelevant for local FCA
-      incoterms: ["FCA"],
-      fcaRefineries: ["Emirates Gold", "Gold Coast Refinery"],
-    });
-
-    // Exact origin + exact FCA + exact refinery = 100%
-    const perfectFca = scoreOffer(
-      {
-        destination: null,
-        originCountry: "Ghana",
-        incoterm: "FCA",
-        fcaRefinery: "Gold Coast Refinery",
-      },
-      fcaOffer
-    );
-    expect(perfectFca.destinationApplicable).toBe(false);
-    expect(perfectFca.originScore).toBe(35);
-    expect(perfectFca.incotermScore).toBe(40);
-    expect(perfectFca.procedureScore).toBe(25);
-    expect(perfectFca.score).toBe(100);
-    expect(perfectFca.isMatch).toBe(true);
-
-    // Exact origin + exact FCA + different refinery = 75% (threshold)
-    const diffRefinery = scoreOffer(
-      {
-        originCountry: "Ghana",
-        incoterm: "FCA",
-        fcaRefinery: "Rand Refinery",
-      },
-      fcaOffer
-    );
-    expect(diffRefinery.score).toBe(75);
-    expect(diffRefinery.isMatch).toBe(true);
-
-    // Wrong origin + exact FCA + exact refinery = 65% (< 75%, rejected)
-    const wrongOrigin = scoreOffer(
-      {
-        originCountry: "Kenya",
-        incoterm: "FCA",
-        fcaRefinery: "Gold Coast Refinery",
-      },
-      fcaOffer
-    );
-    expect(wrongOrigin.score).toBe(65);
-    expect(wrongOrigin.isMatch).toBe(false);
-
-    // EXW without destination: exact origin + EXW + compatible terms = 100%
-    const exwOffer = makeOffer({
-      originCountry: "Kenya",
-      incoterms: ["EXW"],
-      fobExwPaymentTerms: "Cash / Wire after Assay",
-    });
-    const perfectExw = scoreOffer(
+    // EXW with matching origin & compatible terms = 100%
+    const exactExw = scoreOffer(
       {
         originCountry: "Kenya",
         incoterm: "EXW",
+        fobExwPaymentPref: "Cash / Instant Wire at Refinery",
       },
-      exwOffer
+      exwFobOffer
     );
-    expect(perfectExw.destinationApplicable).toBe(false);
-    expect(perfectExw.score).toBe(100);
-    expect(perfectExw.isMatch).toBe(true);
+    expect(exactExw.destinationApplicable).toBe(false);
+    expect(exactExw.originScore).toBe(45);
+    expect(exactExw.incotermScore).toBe(40);
+    expect(exactExw.procedureScore).toBe(15);
+    expect(exactExw.score).toBe(100);
+    expect(exactExw.isMatch).toBe(true);
+
+    // EXW with matching origin & completely different custom payment pref -> STILL matches (>= 85%)
+    const exwDiffTerms = scoreOffer(
+      {
+        originCountry: "Kenya",
+        incoterm: "EXW",
+        fobExwPaymentPref: "Custom financier escrow arrangement",
+      },
+      exwFobOffer
+    );
+    expect(exwDiffTerms.score).toBeGreaterThanOrEqual(85);
+    expect(exwDiffTerms.isMatch).toBe(true);
+
+    // EXW with WRONG origin -> NOT a match
+    const exwWrongOrigin = scoreOffer(
+      {
+        originCountry: "Uganda",
+        incoterm: "EXW",
+      },
+      exwFobOffer
+    );
+    expect(exwWrongOrigin.score).toBe(55);
+    expect(exwWrongOrigin.isMatch).toBe(false);
+
+    // FOB with matching origin & different custom payment pref -> STILL matches (>= 85%)
+    const fobDiffTerms = scoreOffer(
+      {
+        originCountry: "Kenya",
+        incoterm: "FOB",
+        fobExwPaymentPref: "Custom T1 transit settlement",
+      },
+      exwFobOffer
+    );
+    expect(fobDiffTerms.score).toBeGreaterThanOrEqual(85);
+    expect(fobDiffTerms.isMatch).toBe(true);
+
+    // FOB with WRONG origin -> NOT a match
+    const fobWrongOrigin = scoreOffer(
+      {
+        originCountry: "Ghana",
+        incoterm: "FOB",
+      },
+      exwFobOffer
+    );
+    expect(fobWrongOrigin.score).toBe(55);
+    expect(fobWrongOrigin.isMatch).toBe(false);
   });
 });
 
@@ -488,10 +517,11 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       },
       customSupportedOffer
     );
-    expect(matchedCustom.procedureScore).toBe(20);
+    expect(matchedCustom.procedureScore).toBe(30);
     expect(matchedCustom.score).toBe(100);
     expect(matchedCustom.isMatch).toBe(true);
 
+    // Custom procedure against offer that does NOT support CUSTOM -> procedure mismatch -> NOT a match (70% < 75%)
     const fallbackStandard = scoreOffer(
       {
         destination: "UAE",
@@ -502,8 +532,8 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       standardOnlyOffer
     );
     expect(fallbackStandard.procedureScore).toBe(0);
-    expect(fallbackStandard.score).toBe(80);
-    expect(fallbackStandard.isMatch).toBe(true);
+    expect(fallbackStandard.score).toBe(70);
+    expect(fallbackStandard.isMatch).toBe(false);
     expect(fallbackStandard.reasons.join(" ")).toContain(
       "custom financier procedures available upon request"
     );
@@ -571,7 +601,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(invalidRole.success).toBe(false);
   });
 
-  it("allows FOB without destination and redistributes weights (35 Origin / 40 Incoterm / 25 Procedure)", () => {
+  it("allows FOB without destination and matches as long as origin matches (45 Origin / 40 Incoterm / 15 Terms)", () => {
     const fobNoDest = buyerSubmissionSchema.safeParse({
       destination: null,
       originCountry: "Ghana",
@@ -600,9 +630,9 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       fobOffer
     );
     expect(perfectFob.destinationApplicable).toBe(false);
-    expect(perfectFob.originScore).toBe(35);
+    expect(perfectFob.originScore).toBe(45);
     expect(perfectFob.incotermScore).toBe(40);
-    expect(perfectFob.procedureScore).toBe(25);
+    expect(perfectFob.procedureScore).toBe(15);
     expect(perfectFob.score).toBe(100);
     expect(perfectFob.isMatch).toBe(true);
     expect(perfectFob.reasons.join(" ")).toContain(
@@ -617,7 +647,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       },
       fobOffer
     );
-    expect(wrongOriginFob.score).toBe(65);
+    expect(wrongOriginFob.score).toBe(55);
     expect(wrongOriginFob.isMatch).toBe(false);
   });
 });

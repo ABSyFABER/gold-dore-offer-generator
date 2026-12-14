@@ -872,8 +872,13 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           <div key="step-incoterm" className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step 1 &middot; Trade Structure ({isLocalTerm ? "40" : "30"} pts
-                weight)
+                Step 1 &middot; Trade Structure (
+                {form.incoterm === "CIF"
+                  ? "25"
+                  : form.incoterm === "FCA"
+                    ? "35"
+                    : "40"}{" "}
+                pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Which incoterms are you looking for?
@@ -940,12 +945,12 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
         )}
 
-        {/* DESTINATION MARKET (Step 2 for CIF, Step 3 for FCA/EXW/FOB) */}
+        {/* DESTINATION MARKET (Step 2 for CIF) */}
         {currentStepKind === "destination" && (
           <div key={`step-destination-${step}`} className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step {step} &middot; Destination Market (25 pts weight)
+                Step {step} &middot; Destination Market (30 pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Select your destination market
@@ -1025,14 +1030,19 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
                 Step {step} &middot; Origin Market &mdash; African Markets (
-                {isLocalTerm ? "35" : "25"} pts weight)
+                {form.incoterm === "CIF"
+                  ? "15"
+                  : form.incoterm === "FCA"
+                    ? "35"
+                    : "45"}{" "}
+                pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Select your preferred origin market (African Markets)
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
                 {form.incoterm === "CIF"
-                  ? "Origin jurisdiction stays relevant for CIF export procedures and seller logistics."
+                  ? "Origin preference helps rank CIF offers once your destination and procedure match."
                   : "Choose the African sourcing origin covered by the Gold Processing Taskforce supply corridor."}
               </p>
             </div>
@@ -1068,7 +1078,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
         )}
 
-        {/* CONDITIONAL PROCEDURE / REFINERY (Step 3 for FCA/EXW, Step 4 for CIF/FOB) */}
+        {/* CONDITIONAL PROCEDURE / REFINERY (Step 3 for FCA/EXW/FOB, Step 4 for CIF) */}
         {currentStepKind === "procedure" && (
           <div
             key={`step-proc-${step}-${form.incoterm}`}
@@ -1078,7 +1088,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step {step} &middot; FCA Cash &amp; Carry Detail (25 pts weight)
+                    Step {step} &middot; FCA Cash &amp; Carry Detail (30 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     Select your Refinery of Choice
@@ -1180,7 +1190,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step {step} &middot; CIF Financial Procedure (20 pts weight)
+                    Step {step} &middot; CIF Financial Procedure (30 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     Select your Procedure of Choice
@@ -1278,7 +1288,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
                     Step {step} &middot; {form.incoterm} Settlement Compatibility
-                    (25 pts weight)
+                    (15 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     No conditional procedure required for {form.incoterm}

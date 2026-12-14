@@ -68,17 +68,11 @@ export interface EvaluationSummary<T extends MatchableOffer = MatchableOffer> {
 
 const QUANTITY_TIEBREAKER_BONUS = 3;
 
-const PARTIAL_INCOTERM_SCORES_STANDARD: Record<string, Record<string, number>> = {
+const PARTIAL_INCOTERM_SCORES: Record<string, Record<string, number>> = {
   FCA: { EXW: 15, FOB: 10, CIF: 5 },
   EXW: { FCA: 15, FOB: 10, CIF: 0 },
   FOB: { CIF: 15, FCA: 10, EXW: 10 },
-  CIF: { FOB: 15, FCA: 5, EXW: 0 },
-};
-
-const PARTIAL_INCOTERM_SCORES_LOCAL: Record<string, Record<string, number>> = {
-  FCA: { EXW: 20, FOB: 15, CIF: 5 },
-  EXW: { FCA: 20, FOB: 15, CIF: 0 },
-  FOB: { CIF: 20, FCA: 15, EXW: 15 },
+  CIF: { FOB: 10, FCA: 5, EXW: 0 },
 };
 
 function normalize(value: string | null | undefined): string {
@@ -96,30 +90,48 @@ function scoreOrigin(
   buyerOrigin: string,
   offerOrigin: string,
   maxPoints: number
-): { score: number; reason: string } {
+): { score: number; matched: boolean; reason: string } {
   if (normalize(buyerOrigin) === normalize(offerOrigin)) {
     return {
       score: maxPoints,
+      matched: true,
       reason: `Exact origin country match (${offerOrigin})`,
     };
   }
-  return { score: 0, reason: `Origin differs (offer: ${offerOrigin})` };
+  return {
+    score: 0,
+    matched: false,
+    reason: `Origin differs (offer: ${offerOrigin})`,
+  };
 }
 
 function scoreDestination(
   buyerDest: string,
   buyerCustomDest: string | null | undefined,
   offerDests: string[],
-  offerCustomDest: string | null | undefined
-): { score: number; reason: string } {
+  offerCustomDest: string | null | undefined,
+  maxPoints: number
+): { score: number; matched: boolean; reason: string } {
   const normalizedOfferDests = offerDests.map(normalize);
   const normBuyerDest = normalize(buyerDest);
 
+  if (!normBuyerDest) {
+    return { score: 0, matched: false, reason: "No destination specified" };
+  }
+
   if (normBuyerDest !== "other") {
     if (normalizedOfferDests.includes(normBuyerDest)) {
-      return { score: 25, reason: `Approved delivery destination (${buyerDest})` };
+      return {
+        score: maxPoints,
+        matched: true,
+        reason: `Approved delivery destination (${buyerDest})`,
+      };
     }
-    return { score: 0, reason: `Destination ${buyerDest} not listed on offer` };
+    return {
+      score: 0,
+      matched: false,
+      reason: `Destination ${buyerDest} not listed on offer`,
+    };
   }
 
   // Buyer selected "Other"
@@ -128,32 +140,48 @@ function scoreDestination(
 
   if (normalizedOfferDests.includes("other")) {
     if (!normOfferCustom || !normBuyerCustom) {
-      return { score: 25, reason: "Offer supports custom destinations" };
+      return {
+        score: maxPoints,
+        matched: true,
+        reason: "Offer supports custom destinations",
+      };
     }
     if (
       normOfferCustom.includes(normBuyerCustom) ||
       normBuyerCustom.includes(normOfferCustom)
     ) {
-      return { score: 25, reason: `Custom destination match (${buyerCustomDest})` };
+      return {
+        score: maxPoints,
+        matched: true,
+        reason: `Custom destination match (${buyerCustomDest})`,
+      };
     }
     return {
-      score: 15,
-      reason: "Offer accepts custom destinations (subject to confirmation)",
+      score: 0,
+      matched: false,
+      reason: `Custom destination "${buyerCustomDest}" differs from offer (${offerCustomDest})`,
     };
   }
 
   if (normBuyerCustom && normOfferCustom && normOfferCustom.includes(normBuyerCustom)) {
-    return { score: 25, reason: `Custom destination match (${buyerCustomDest})` };
+    return {
+      score: maxPoints,
+      matched: true,
+      reason: `Custom destination match (${buyerCustomDest})`,
+    };
   }
 
-  return { score: 0, reason: "Custom destination not listed on offer" };
+  return {
+    score: 0,
+    matched: false,
+    reason: "Custom destination not listed on offer",
+  };
 }
 
 function scoreIncoterm(
   buyerIncoterm: string,
   offerIncoterms: string[],
-  maxPoints: number,
-  localWeights: boolean
+  maxPoints: number
 ): { score: number; matchedIncoterm: string | null; exact: boolean; reason: string } {
   const normBuyer = buyerIncoterm.trim().toUpperCase();
   const normalizedOfferTerms = offerIncoterms.map((t) => t.trim().toUpperCase());
@@ -169,10 +197,7 @@ function scoreIncoterm(
 
   let bestPartial = 0;
   let closestTerm: string | null = null;
-  const partialTable = localWeights
-    ? PARTIAL_INCOTERM_SCORES_LOCAL
-    : PARTIAL_INCOTERM_SCORES_STANDARD;
-  const fallbackMap = partialTable[normBuyer] ?? {};
+  const fallbackMap = PARTIAL_INCOTERM_SCORES[normBuyer] ?? {};
 
   for (const term of normalizedOfferTerms) {
     const partial = fallbackMap[term] ?? 0;
@@ -204,27 +229,30 @@ function scoreProcedure(
   offer: MatchableOffer,
   exactIncotermMatch: boolean,
   maxPoints: number
-): { score: number; reason: string } {
+): { score: number; matched: boolean; reason: string } {
   if (!exactIncotermMatch) {
     return {
       score: 0,
+      matched: false,
       reason: "Procedure detail requires matching incoterm",
     };
   }
 
   const term = req.incoterm.trim().toUpperCase();
-  const flexibleScore = maxPoints === 25 ? 20 : 15;
-  const partialTermsScore = maxPoints === 25 ? 15 : 10;
 
   if (term === "FCA") {
     const requestedRefinery = normalize(req.fcaRefinery);
     if (!requestedRefinery) {
-      return { score: 0, reason: "No FCA refinery specified" };
+      return { score: 0, matched: false, reason: "No FCA refinery specified" };
     }
 
     const offerRefs = offer.fcaRefineries.map(normalize).filter(Boolean);
     if (offerRefs.length === 0) {
-      return { score: 0, reason: "Offer lists no accepted FCA refineries" };
+      return {
+        score: 0,
+        matched: false,
+        reason: "Offer lists no accepted FCA refineries",
+      };
     }
 
     const exactOrSubMatch = offerRefs.some(
@@ -236,6 +264,7 @@ function scoreProcedure(
     if (exactOrSubMatch) {
       return {
         score: maxPoints,
+        matched: true,
         reason: `Accepted FCA refinery match (${req.fcaRefinery})`,
       };
     }
@@ -245,13 +274,15 @@ function scoreProcedure(
     );
     if (allowsFlexible) {
       return {
-        score: flexibleScore,
+        score: Math.max(0, maxPoints - 5),
+        matched: true,
         reason: "Offer allows flexible refinery selection",
       };
     }
 
     return {
       score: 0,
+      matched: false,
       reason: `Refinery "${req.fcaRefinery}" is not listed among offer's accepted refineries`,
     };
   }
@@ -260,7 +291,7 @@ function scoreProcedure(
     const rawProc = (req.cifProcedure ?? "").trim();
     const requestedProc = rawProc.toUpperCase();
     if (!requestedProc) {
-      return { score: 0, reason: "No CIF procedure specified" };
+      return { score: 0, matched: false, reason: "No CIF procedure specified" };
     }
 
     const offerProcs = offer.cifProcedures.map((p) => p.trim().toUpperCase());
@@ -269,15 +300,18 @@ function scoreProcedure(
       (requestedProc === "CUSTOM" ? (req.customCifProcedure ?? "").trim() : null);
 
     if (customDetail !== null) {
-      const label = customDetail || req.customCifProcedure?.trim() || "custom structure";
+      const label =
+        customDetail || req.customCifProcedure?.trim() || "custom structure";
       if (offerProcs.includes("CUSTOM")) {
         return {
           score: maxPoints,
+          matched: true,
           reason: `Offer supports custom / financier CIF procedures (${label})`,
         };
       }
       return {
         score: 0,
+        matched: false,
         reason: `Custom CIF procedure requested (${label}) — custom financier procedures available upon request during consultation`,
       };
     }
@@ -285,26 +319,22 @@ function scoreProcedure(
     if (offerProcs.includes(requestedProc)) {
       return {
         score: maxPoints,
+        matched: true,
         reason: `Supported CIF procedure match (${requestedProc})`,
-      };
-    }
-
-    if (offerProcs.includes("CUSTOM")) {
-      return {
-        score: partialTermsScore,
-        reason: `Offer supports custom / financier CIF procedures (subject to confirmation)`,
       };
     }
 
     return {
       score: 0,
+      matched: false,
       reason: `CIF procedure ${requestedProc} not supported on offer`,
     };
   }
 
-  // FOB or EXW
+  // FOB or EXW — payment terms act as a ranking bonus (15 pts max) and do not block an origin match
   const buyerPref = normalize(req.fobExwPaymentPref);
   const offerTerms = normalize(offer.fobExwPaymentTerms);
+  const partialTermsScore = Math.round(maxPoints / 2);
 
   if (
     !buyerPref ||
@@ -313,6 +343,7 @@ function scoreProcedure(
   ) {
     return {
       score: maxPoints,
+      matched: true,
       reason: offer.fobExwPaymentTerms
         ? `Compatible with offer payment terms (${offer.fobExwPaymentTerms})`
         : `Compatible with standard ${term} payment terms`,
@@ -322,6 +353,7 @@ function scoreProcedure(
   if (!offerTerms) {
     return {
       score: partialTermsScore,
+      matched: true,
       reason: `Offer ${term} payment terms confirmed during consultation`,
     };
   }
@@ -338,6 +370,8 @@ function scoreProcedure(
     "bank",
     "trust",
     "instant",
+    "t1",
+    "transit",
   ];
   const buyerTokens = new Set(tokenize(buyerPref));
   const offerTokens = new Set(tokenize(offerTerms));
@@ -348,22 +382,24 @@ function scoreProcedure(
   if (sharedKeyword) {
     return {
       score: maxPoints,
+      matched: true,
       reason: `Payment terms compatible (${offer.fobExwPaymentTerms})`,
     };
   }
 
   return {
     score: partialTermsScore,
+    matched: false,
     reason: `Offer payment terms differ slightly (${offer.fobExwPaymentTerms})`,
   };
 }
 
 /**
- * Scores a single offer against a buyer's requirement:
- * - Standard (CIF, or when destination is supplied):
- *   Origin 25 + Destination 25 + Incoterm 30 + Procedure 20 = 100 pts
- * - Origin / transit settlement (FCA / EXW / FOB when destination is omitted/irrelevant):
- *   Origin 35 + Incoterm 40 + Procedure 25 = 100 pts
+ * Scores a single offer against a buyer's requirement using exact per-incoterm rules:
+ * - FOB: Origin 45 + Incoterm 40 + Terms 15 = 100 pts (Match when FOB + Origin match, >= 85%)
+ * - EXW: Origin 45 + Incoterm 40 + Terms 15 = 100 pts (Match when EXW + Origin match, >= 85%)
+ * - FCA: Origin 35 + Incoterm 35 + Refinery 30 = 100 pts (Match when FCA + Origin + Refinery match, >= 95%)
+ * - CIF: Origin 15 + Destination 30 + Incoterm 25 + Procedure 30 = 100 pts (Match when CIF + Destination + Procedure match, >= 85%)
  * - Quantity within [min, max]: +3 tiebreaker bonus, total score capped at 100
  */
 export function scoreOffer(
@@ -371,37 +407,32 @@ export function scoreOffer(
   offer: MatchableOffer
 ): ScoreBreakdown {
   const normTerm = req.incoterm.trim().toUpperCase();
-  const hasDestination = Boolean(req.destination && req.destination.trim() && req.destination !== "N/A");
-  const localWithoutDestination =
-    (normTerm === "FCA" || normTerm === "EXW" || normTerm === "FOB") &&
-    !hasDestination;
+  const isCif = normTerm === "CIF";
+  const isFca = normTerm === "FCA";
 
-  const originMax = localWithoutDestination ? 35 : 25;
-  const destinationMax = localWithoutDestination ? 0 : 25;
-  const incotermMax = localWithoutDestination ? 40 : 30;
-  const procedureMax = localWithoutDestination ? 25 : 20;
+  const originMax = isCif ? 15 : isFca ? 35 : 45;
+  const destinationMax = isCif ? 30 : 0;
+  const incotermMax = isCif ? 25 : isFca ? 35 : 40;
+  const procedureMax = isCif ? 30 : isFca ? 30 : 15;
 
   const origin = scoreOrigin(req.originCountry, offer.originCountry, originMax);
-  const dest = localWithoutDestination
-    ? {
+  const dest = isCif
+    ? scoreDestination(
+        req.destination ?? "",
+        req.customDestination,
+        offer.destinations,
+        offer.customDestination,
+        destinationMax
+      )
+    : {
         score: 0,
+        matched: false,
         reason:
           normTerm === "FOB"
             ? "Destination market not applicable for FOB (incl. T1 Transfer in Transit Markets)"
             : `Destination market not applicable for local ${normTerm} settlement`,
-      }
-    : scoreDestination(
-        req.destination ?? "",
-        req.customDestination,
-        offer.destinations,
-        offer.customDestination
-      );
-  const incoterm = scoreIncoterm(
-    req.incoterm,
-    offer.incoterms,
-    incotermMax,
-    localWithoutDestination
-  );
+      };
+  const incoterm = scoreIncoterm(req.incoterm, offer.incoterms, incotermMax);
   const procedure = scoreProcedure(req, offer, incoterm.exact, procedureMax);
 
   const baseScore = origin.score + dest.score + incoterm.score + procedure.score;
@@ -416,7 +447,14 @@ export function scoreOffer(
 
   const quantityBonus = inQuantityRange ? QUANTITY_TIEBREAKER_BONUS : 0;
   const score = Math.min(100, baseScore + quantityBonus);
-  const isMatch = score >= MATCH_THRESHOLD;
+
+  const meetsIncotermRule = isCif
+    ? incoterm.exact && dest.matched && procedure.matched
+    : isFca
+      ? incoterm.exact && origin.matched && procedure.matched
+      : incoterm.exact && origin.matched;
+
+  const isMatch = meetsIncotermRule && score >= MATCH_THRESHOLD;
 
   const reasons = [origin.reason, dest.reason, incoterm.reason, procedure.reason];
   if (inQuantityRange) {
@@ -430,7 +468,7 @@ export function scoreOffer(
     originMax,
     destinationScore: dest.score,
     destinationMax,
-    destinationApplicable: !localWithoutDestination,
+    destinationApplicable: isCif,
     incotermScore: incoterm.score,
     incotermMax,
     procedureScore: procedure.score,

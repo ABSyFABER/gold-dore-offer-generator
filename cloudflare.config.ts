@@ -21,9 +21,13 @@ export default defineConfig({
         "!/_next/static/*",
         "!/*/_next/static/*",
         "!/logos/*",
+        "!/icons/*",
         "!/favicon.ico",
         "!/icon.png",
         "!/apple-touch-icon.png",
+        "!/manifest.webmanifest",
+        "!/sw.js",
+        "!/offline.html",
       ],
     },
     env: {

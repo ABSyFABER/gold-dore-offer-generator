@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Calendar, ShieldCheck } from "lucide-react";
 import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+import { InstallAppButton } from "./InstallAppButton";
 
 interface BrandHeaderProps {
   isAdminView?: boolean;
@@ -37,7 +38,7 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
         {/* Right navigation */}
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-2 sm:gap-5"
+          className="flex items-center gap-2 sm:gap-4"
         >
           <Link
             href="/#requirement-wizard"
@@ -51,6 +52,7 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
           >
             Scoring Model
           </Link>
+          <InstallAppButton variant="header" />
           <a
             href={DEFAULT_BOOKING_URL}
             target="_blank"
@@ -58,7 +60,7 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
             className="btn-gold-outline inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-[10px] sm:px-3.5 sm:text-[11px]"
           >
             <Calendar className="h-3.5 w-3.5 text-[#D4AF37]" />
-            <span>Book Call</span>
+            <span className="hidden xs:inline sm:inline">Book Call</span>
           </a>
           <Link
             href="/admin"

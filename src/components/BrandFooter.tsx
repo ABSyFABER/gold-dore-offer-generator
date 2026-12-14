@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Calendar, ExternalLink, Lock } from "lucide-react";
 import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+import { InstallAppButton } from "./InstallAppButton";
 
 const FABER_CONSULTING_URL = "https://faberconsulting.buildandprotect.workers.dev/";
 const TASKFORCE_WHATSAPP_URL =
@@ -115,6 +116,7 @@ export function BrandFooter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
+            <InstallAppButton variant="footer" />
             <a
               href={DEFAULT_BOOKING_URL}
               target="_blank"

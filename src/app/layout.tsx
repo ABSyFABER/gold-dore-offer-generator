@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Montserrat, Playfair_Display } from "next/font/google";
 import "./globals.css";
 
@@ -25,10 +25,23 @@ const inter = Inter({
 
 const SHARE_IMAGE_URL = "/logos/gold-offer-generator-share.jpg";
 
+export const viewport: Viewport = {
+  themeColor: "#0A1628",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     "https://gold-dore-offer-generator.buildandprotect.workers.dev"
   ),
+  applicationName: "Gold Doré Offer Generator",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Gold Offer Gen",
+    statusBarStyle: "black-translucent",
+  },
   title:
     "Gold Doré Offer Generator | A-B-Sy FABER Consulting & Gold Processing Taskforce",
   description:

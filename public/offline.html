@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline — Gold Doré Offer Generator</title>
+    <meta name="theme-color" content="#0A1628" />
+    <style>
+      :root {
+        --navy-900: #0a1628;
+        --navy-800: #0a192f;
+        --gold-primary: #c5a059;
+        --gold-accent: #d4af37;
+        --text-on-navy: #f5edd8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at top, rgba(197, 160, 89, 0.14), #0a1628 60%);
+        color: var(--text-on-navy);
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        max-width: 440px;
+        width: 100%;
+        text-align: center;
+        padding: 36px 28px;
+        border-radius: 16px;
+        background: var(--navy-800);
+        border: 1px solid rgba(197, 160, 89, 0.45);
+        box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.75);
+      }
+      img {
+        width: 88px;
+        height: 88px;
+        border-radius: 9999px;
+        border: 2px solid rgba(212, 175, 55, 0.75);
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-family: Georgia, serif;
+        font-size: 24px;
+        color: var(--text-on-navy);
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: rgba(245, 237, 216, 0.75);
+      }
+      button {
+        appearance: none;
+        border: 1px solid rgba(230, 200, 136, 0.85);
+        background: linear-gradient(135deg, #d4af37, #c5a059);
+        color: #0a1628;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 12px;
+        padding: 12px 24px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/icons/icon-192.png" alt="Gold Doré Offer Generator" />
+      <h1>You&rsquo;re currently offline</h1>
+      <p>
+        Live Gold Doré offer matching and A4 PDF generation require an active
+        internet connection. Reconnect and tap below to continue.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try Again</button>
+    </main>
+  </body>
+</html>

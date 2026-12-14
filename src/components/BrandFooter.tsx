@@ -1,6 +1,10 @@
 import Link from "next/link";
-import { Calendar, Lock } from "lucide-react";
+import { Calendar, ExternalLink, Lock } from "lucide-react";
 import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+
+const FABER_CONSULTING_URL = "https://faberconsulting.buildandprotect.workers.dev/";
+const TASKFORCE_WHATSAPP_URL =
+  "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k";
 
 export function RavenSealWatermark({ className = "" }: { className?: string }) {
   return (
@@ -55,29 +59,58 @@ export function BrandFooter() {
       <RavenSealWatermark className="pointer-events-none absolute -right-12 -bottom-16 h-64 w-64 text-[#C5A059]/[0.045]" />
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/logos/faber.png"
-                alt="A-B-Sy FABER Consulting"
-                className="h-12 w-12 rounded-lg border border-[#C5A059]/40 bg-[#0A192F] object-contain p-0.5"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/logos/taskforce.png"
-                alt="Gold Processing Taskforce"
-                className="h-12 w-12 rounded-full border border-[#C5A059]/45 bg-[#0A192F] object-contain p-0.5"
-              />
-            </div>
-            <div>
-              <p className="font-heading text-lg font-semibold text-[#F5EDD8]">
-                A-B-Sy FABER Consulting
-              </p>
-              <p className="font-label text-[10px] text-[#C5A059]">
-                In cooperation with the Gold Processing Taskforce
-              </p>
+        <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+          {/* Powered by A-B-Sy FABER Consulting & Gold Processing Taskforce */}
+          <div>
+            <p className="font-label mb-3 text-[10px] text-[#C5A059]">
+              Powered by
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href={FABER_CONSULTING_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logos/faber.png"
+                  alt="A-B-Sy FABER Consulting"
+                  className="h-10 w-10 rounded-lg border border-[#C5A059]/40 bg-[#0A1628] object-contain p-0.5"
+                />
+                <div>
+                  <p className="inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
+                    A-B-Sy FABER Consulting
+                    <ExternalLink className="h-3 w-3 text-[#C5A059]" />
+                  </p>
+                  <p className="text-[11px] text-[#F5EDD8]/60">
+                    Advisory &amp; Mandate Desk
+                  </p>
+                </div>
+              </a>
+
+              <a
+                href={TASKFORCE_WHATSAPP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logos/taskforce.png"
+                  alt="Gold Processing Taskforce"
+                  className="h-10 w-10 rounded-full border border-[#C5A059]/45 bg-[#0A1628] object-contain p-0.5"
+                />
+                <div>
+                  <p className="inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
+                    Gold Processing Taskforce
+                    <ExternalLink className="h-3 w-3 text-[#C5A059]" />
+                  </p>
+                  <p className="text-[11px] text-[#F5EDD8]/60">
+                    Official WhatsApp Channel
+                  </p>
+                </div>
+              </a>
             </div>
           </div>
 
@@ -106,12 +139,29 @@ export function BrandFooter() {
         <div className="flex flex-col justify-between gap-4 text-xs leading-relaxed text-[#F5EDD8]/60 md:flex-row md:items-center">
           <p className="max-w-3xl">
             This platform provides structured introductions to verified Gold Doré supply
-            opportunities published via the Gold Processing Taskforce channel. Full
-            commercial terms, seller identity, KYC/CIS documentation, and Sale &amp;
+            opportunities published via the{" "}
+            <a
+              href={TASKFORCE_WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#E6C888] underline decoration-[#C5A059]/50 underline-offset-2 hover:text-[#FFD700]"
+            >
+              Gold Processing Taskforce
+            </a>{" "}
+            channel and powered by{" "}
+            <a
+              href={FABER_CONSULTING_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#E6C888] underline decoration-[#C5A059]/50 underline-offset-2 hover:text-[#FFD700]"
+            >
+              A-B-Sy FABER Consulting
+            </a>
+            . Full commercial terms, seller identity, KYC/CIS documentation, and Sale &amp;
             Purchase Agreements are disclosed exclusively after a scheduled consultation.
           </p>
           <p className="shrink-0 font-label text-[10px] text-[#C5A059]/75">
-            &copy; {new Date().getFullYear()} A-B-Sy FABER Consulting
+            &copy; {new Date().getFullYear()} Gold Doré Offer Generator
           </p>
         </div>
       </div>

@@ -52,18 +52,12 @@ export default function AdminLoginPage() {
         </div>
 
         <div className="faber-panel rounded-2xl p-8">
-          <div className="mb-6 flex items-center justify-center gap-4">
+          <div className="mb-6 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logos/faber.png"
-              alt="A-B-Sy FABER Consulting"
-              className="h-14 w-14 rounded-lg border border-[#C5A059]/45 bg-[#0A192F] object-contain p-0.5"
-            />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logos/taskforce.png"
-              alt="Gold Processing Taskforce"
-              className="h-14 w-14 rounded-full border border-[#C5A059]/50 bg-[#0A192F] object-contain p-0.5"
+              src="/logos/gold-offer-generator-share.jpg"
+              alt="Gold Doré Offer Generator"
+              className="h-20 w-20 rounded-full border-2 border-[#D4AF37]/75 bg-[#0A192F] object-cover p-0.5 shadow-[0_0_24px_rgba(212,175,55,0.22)]"
             />
           </div>
 

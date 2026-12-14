@@ -32,40 +32,19 @@ export default async function HomePage() {
           <RavenSealWatermark className="pointer-events-none absolute -left-20 top-6 h-72 w-72 text-[#C5A059]/[0.035]" />
 
           <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
-            {/* Dual Brand Seals Emblem Row */}
-            <div className="mb-7 flex items-center justify-center gap-5 sm:gap-7">
-              <div className="h-20 w-20 overflow-hidden rounded-xl border border-[#C5A059]/55 bg-[#0A192F] p-1 shadow-[0_0_30px_rgba(197,160,89,0.18)] sm:h-24 sm:w-24">
+            {/* Primary Centerpiece Product Logo */}
+            <div className="mb-7 flex justify-center">
+              <div className="h-36 w-36 overflow-hidden rounded-full border-2 border-[#D4AF37]/80 bg-[#0A192F] p-1 shadow-[0_0_50px_rgba(212,175,55,0.28)] sm:h-44 sm:w-44">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logos/faber.png"
-                  alt="A-B-Sy FABER Consulting"
-                  className="h-full w-full rounded-lg object-contain"
-                />
-              </div>
-
-              <div className="flex flex-col items-center gap-1.5">
-                <div className="h-px w-10 bg-gradient-to-r from-transparent via-[#C5A059] to-transparent sm:w-14" />
-                <span className="font-label text-[10px] text-[#C5A059]">
-                  &times;
-                </span>
-                <div className="h-px w-10 bg-gradient-to-r from-transparent via-[#C5A059] to-transparent sm:w-14" />
-              </div>
-
-              <div className="h-20 w-20 overflow-hidden rounded-full border border-[#C5A059]/60 bg-[#0A192F] p-1 shadow-[0_0_30px_rgba(212,175,55,0.2)] sm:h-24 sm:w-24">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logos/taskforce.png"
-                  alt="Gold Processing Taskforce"
-                  className="h-full w-full rounded-full object-contain"
+                  src="/logos/gold-offer-generator-share.jpg"
+                  alt="Gold Offer Generator"
+                  className="h-full w-full rounded-full object-cover"
                 />
               </div>
             </div>
 
-            <p className="font-label text-[11px] text-[#C5A059]">
-              A-B-Sy FABER Consulting &middot; Gold Processing Taskforce
-            </p>
-
-            <h1 className="font-heading mx-auto mt-3 max-w-3xl text-4xl font-bold tracking-tight text-[#F5EDD8] sm:text-5xl">
+            <h1 className="font-heading mx-auto max-w-3xl text-4xl font-bold tracking-tight text-[#F5EDD8] sm:text-5xl">
               Gold Doré Offer Generator
             </h1>
 

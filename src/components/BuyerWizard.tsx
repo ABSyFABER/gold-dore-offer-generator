@@ -125,13 +125,39 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     return "Procedure";
   }, [form.incoterm]);
 
-  const stepsMeta = [
-    { num: 1, label: "Destination" },
-    { num: 2, label: "Origin" },
-    { num: 3, label: "Incoterm" },
-    { num: 4, label: step4Title },
-    { num: 5, label: "Details & Contact" },
-  ];
+  const stepSequence = useMemo<
+    Array<"incoterm" | "destination" | "origin" | "procedure" | "contact">
+  >(() => {
+    if (form.incoterm === "CIF") {
+      return ["incoterm", "destination", "origin", "procedure", "contact"];
+    }
+    return ["incoterm", "origin", "destination", "procedure", "contact"];
+  }, [form.incoterm]);
+
+  const currentStepKind = stepSequence[step - 1];
+
+  const stepsMeta = useMemo(() => {
+    const step2Label =
+      form.incoterm === "CIF"
+        ? "Destination"
+        : form.incoterm
+          ? "Origin (Africa)"
+          : "Market";
+    const step3Label =
+      form.incoterm === "CIF"
+        ? "Origin (Africa)"
+        : form.incoterm
+          ? "Destination"
+          : "Market";
+
+    return [
+      { num: 1, label: "Incoterm" },
+      { num: 2, label: step2Label },
+      { num: 3, label: step3Label },
+      { num: 4, label: step4Title },
+      { num: 5, label: "Details & Contact" },
+    ];
+  }, [form.incoterm, step4Title]);
 
   const updateField = <K extends keyof WizardFormState>(
     key: K,
@@ -148,26 +174,26 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
 
   const validateCurrentStep = (): boolean => {
     setStepError(null);
-    if (step === 1) {
+    if (currentStepKind === "incoterm") {
+      if (!form.incoterm) {
+        setStepError("Please select the incoterm you are looking for.");
+        return false;
+      }
+    } else if (currentStepKind === "destination") {
       if (!form.destination) {
-        setStepError("Please select your purchase destination.");
+        setStepError("Please select your destination market.");
         return false;
       }
       if (form.destination === "Other" && form.customDestination.trim().length < 2) {
-        setStepError("Please specify your target purchase destination.");
+        setStepError("Please specify your target destination market.");
         return false;
       }
-    } else if (step === 2) {
+    } else if (currentStepKind === "origin") {
       if (!form.originCountry) {
-        setStepError("Please select the origin / delivery country of the goods.");
+        setStepError("Please select the African origin market.");
         return false;
       }
-    } else if (step === 3) {
-      if (!form.incoterm) {
-        setStepError("Please select your preferred incoterm.");
-        return false;
-      }
-    } else if (step === 4) {
+    } else if (currentStepKind === "procedure") {
       if (form.incoterm === "FCA" && !resolvedFcaRefinery) {
         setStepError("Please choose a refinery or specify your refinery of choice.");
         return false;
@@ -717,15 +743,80 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       )}
 
       <form onSubmit={handleSubmit} noValidate>
-        {/* STEP 1: PURCHASE DESTINATION */}
-        {step === 1 && (
-          <div key="step-1" className="animate-step-reveal">
+        {/* STEP 1: PREFERRED INCOTERM */}
+        {currentStepKind === "incoterm" && (
+          <div key="step-incoterm" className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step 1 &middot; Delivery Hub (25 pts weight)
+                Step 1 &middot; Trade Structure (30 pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
-                Where is your purchase destination?
+                Which incoterms are you looking for?
+              </h2>
+              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+                Select your preferred incoterm first &mdash; CIF leads with your
+                destination market, while FCA, EXW, and FOB begin with the African
+                origin market.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {INCOTERMS.map((term) => {
+                const selected = form.incoterm === term.code;
+                return (
+                  <button
+                    key={term.code}
+                    id={`incoterm-${term.code.toLowerCase()}`}
+                    type="button"
+                    onClick={() => {
+                      updateField("incoterm", term.code);
+                      // Clear irrelevant conditional fields on switch
+                      if (term.code !== "FCA") {
+                        updateField("fcaRefinerySelect", "");
+                        updateField("fcaRefineryCustom", "");
+                      }
+                      if (term.code !== "CIF") {
+                        updateField("cifProcedure", "");
+                      }
+                    }}
+                    className={`faber-card flex flex-col justify-between rounded-xl p-5 text-left ${
+                      selected ? "faber-card-selected" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center rounded border border-[#C5A059]/50 bg-[#0A1628] px-2.5 py-1 font-label text-xs text-[#E6C888]">
+                          {term.code}
+                        </span>
+                        {selected && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D4AF37] text-[#0A1628]">
+                            <Check className="h-3.5 w-3.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-heading mt-3 text-lg font-semibold text-[#F5EDD8]">
+                        {term.shortLabel}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#F5EDD8]/70">
+                        {term.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* DESTINATION MARKET (Step 2 for CIF, Step 3 for FCA/EXW/FOB) */}
+        {currentStepKind === "destination" && (
+          <div key={`step-destination-${step}`} className="animate-step-reveal">
+            <div className="mb-6">
+              <p className="font-label text-[10px] text-[#C5A059]">
+                Step {step} &middot; Destination Market (25 pts weight)
+              </p>
+              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                Select your destination market
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
                 Select the jurisdiction where you intend to import, clear, or settle
@@ -779,7 +870,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                   htmlFor="custom-destination-input"
                   className="font-label mb-2 block text-[11px] text-[#E6C888]"
                 >
-                  Specify Purchase Destination *
+                  Specify Destination Market *
                 </label>
                 <input
                   id="custom-destination-input"
@@ -796,15 +887,15 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
         )}
 
-        {/* STEP 2: ORIGIN COUNTRY */}
-        {step === 2 && (
-          <div key="step-2" className="animate-step-reveal">
+        {/* ORIGIN MARKET — AFRICAN MARKETS (Step 2 for FCA/EXW/FOB, Step 3 for CIF) */}
+        {currentStepKind === "origin" && (
+          <div key={`step-origin-${step}`} className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step 2 &middot; Origin Jurisdiction (25 pts weight)
+                Step {step} &middot; Origin Market &mdash; African Markets (25 pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
-                Preferred origin / delivery country of the goods
+                Select your preferred origin market (African Markets)
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
                 Choose the African sourcing origin covered by the Gold Processing
@@ -836,70 +927,6 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     <p className="font-heading mt-3 text-base font-semibold text-[#F5EDD8]">
                       {country}
                     </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: PREFERRED INCOTERM */}
-        {step === 3 && (
-          <div key="step-3" className="animate-step-reveal">
-            <div className="mb-6">
-              <p className="font-label text-[10px] text-[#C5A059]">
-                Step 3 &middot; Trade Structure (30 pts weight)
-              </p>
-              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
-                Select your preferred incoterm
-              </h2>
-              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
-                Your incoterm determines delivery responsibility, assay point, and
-                eligible settlement procedures.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {INCOTERMS.map((term) => {
-                const selected = form.incoterm === term.code;
-                return (
-                  <button
-                    key={term.code}
-                    id={`incoterm-${term.code.toLowerCase()}`}
-                    type="button"
-                    onClick={() => {
-                      updateField("incoterm", term.code);
-                      // Clear irrelevant conditional fields on switch
-                      if (term.code !== "FCA") {
-                        updateField("fcaRefinerySelect", "");
-                        updateField("fcaRefineryCustom", "");
-                      }
-                      if (term.code !== "CIF") {
-                        updateField("cifProcedure", "");
-                      }
-                    }}
-                    className={`faber-card flex flex-col justify-between rounded-xl p-5 text-left ${
-                      selected ? "faber-card-selected" : ""
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center rounded border border-[#C5A059]/50 bg-[#0A1628] px-2.5 py-1 font-label text-xs text-[#E6C888]">
-                          {term.code}
-                        </span>
-                        {selected && (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#D4AF37] text-[#0A1628]">
-                            <Check className="h-3.5 w-3.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-heading mt-3 text-lg font-semibold text-[#F5EDD8]">
-                        {term.shortLabel}
-                      </h3>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#F5EDD8]/70">
-                        {term.description}
-                      </p>
-                    </div>
                   </button>
                 );
               })}

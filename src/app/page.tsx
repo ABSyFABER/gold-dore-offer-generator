@@ -135,19 +135,19 @@ export default async function HomePage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <WeightCard
-                points="25 pts"
-                title="Origin Country"
-                detail="Exact match across 10 vetted African export jurisdictions."
-              />
-              <WeightCard
-                points="25 pts"
-                title="Destination Hub"
-                detail="Approved delivery corridor (UAE, EU, Hong Kong, Singapore, USA, or custom)."
-              />
-              <WeightCard
                 points="30 pts"
                 title="Incoterm Structure"
                 detail="Exact FOB, FCA, EXW, or CIF alignment across multi-incoterm offers."
+              />
+              <WeightCard
+                points="25 pts"
+                title="Destination Market"
+                detail="Approved delivery corridor (UAE, EU, Hong Kong, Singapore, USA, or custom)."
+              />
+              <WeightCard
+                points="25 pts"
+                title="Origin Market"
+                detail="Exact match across 10 vetted African export jurisdictions."
               />
               <WeightCard
                 points="20 pts"

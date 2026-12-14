@@ -84,7 +84,7 @@ export const buyerSubmissionSchema = z
       .regex(/^[+\d\s().-]+$/, "Please enter a valid phone number"),
   })
   .superRefine((data, ctx) => {
-    const needsDestination = data.incoterm === "CIF" || data.incoterm === "FOB";
+    const needsDestination = data.incoterm === "CIF";
     if (needsDestination && !data.destination) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

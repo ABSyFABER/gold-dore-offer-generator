@@ -31,8 +31,13 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
-    const isLocalTerm = data.incoterm === "FCA" || data.incoterm === "EXW";
-    const resolvedDestination = isLocalTerm ? null : (data.destination ?? null);
+    const skipsDestination =
+      data.incoterm === "FCA" ||
+      data.incoterm === "EXW" ||
+      data.incoterm === "FOB";
+    const resolvedDestination = skipsDestination
+      ? null
+      : (data.destination ?? null);
     const cleanedCustomCif =
       data.incoterm === "CIF" && data.cifProcedure === "CUSTOM"
         ? sanitizeOptionalText(data.customCifProcedure, 300)
@@ -47,7 +52,7 @@ export async function POST(request: NextRequest) {
     const sanitized = {
       destination: resolvedDestination,
       customDestination:
-        !isLocalTerm && resolvedDestination === "Other"
+        !skipsDestination && resolvedDestination === "Other"
           ? sanitizeOptionalText(data.customDestination, 120)
           : null,
       originCountry: data.originCountry,

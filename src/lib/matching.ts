@@ -78,6 +78,7 @@ const PARTIAL_INCOTERM_SCORES_STANDARD: Record<string, Record<string, number>> =
 const PARTIAL_INCOTERM_SCORES_LOCAL: Record<string, Record<string, number>> = {
   FCA: { EXW: 20, FOB: 15, CIF: 5 },
   EXW: { FCA: 20, FOB: 15, CIF: 0 },
+  FOB: { CIF: 20, FCA: 15, EXW: 15 },
 };
 
 function normalize(value: string | null | undefined): string {
@@ -359,9 +360,9 @@ function scoreProcedure(
 
 /**
  * Scores a single offer against a buyer's requirement:
- * - Standard (CIF / FOB, or when destination is supplied):
+ * - Standard (CIF, or when destination is supplied):
  *   Origin 25 + Destination 25 + Incoterm 30 + Procedure 20 = 100 pts
- * - Local settlement (FCA / EXW when destination is omitted/irrelevant):
+ * - Origin / transit settlement (FCA / EXW / FOB when destination is omitted/irrelevant):
  *   Origin 35 + Incoterm 40 + Procedure 25 = 100 pts
  * - Quantity within [min, max]: +3 tiebreaker bonus, total score capped at 100
  */
@@ -372,7 +373,8 @@ export function scoreOffer(
   const normTerm = req.incoterm.trim().toUpperCase();
   const hasDestination = Boolean(req.destination && req.destination.trim() && req.destination !== "N/A");
   const localWithoutDestination =
-    (normTerm === "FCA" || normTerm === "EXW") && !hasDestination;
+    (normTerm === "FCA" || normTerm === "EXW" || normTerm === "FOB") &&
+    !hasDestination;
 
   const originMax = localWithoutDestination ? 35 : 25;
   const destinationMax = localWithoutDestination ? 0 : 25;
@@ -383,7 +385,10 @@ export function scoreOffer(
   const dest = localWithoutDestination
     ? {
         score: 0,
-        reason: `Destination market not applicable for local ${normTerm} settlement`,
+        reason:
+          normTerm === "FOB"
+            ? "Destination market not applicable for FOB (incl. T1 Transfer in Transit Markets)"
+            : `Destination market not applicable for local ${normTerm} settlement`,
       }
     : scoreDestination(
         req.destination ?? "",

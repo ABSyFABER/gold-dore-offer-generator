@@ -27,10 +27,10 @@ export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number];
 export const INCOTERMS = [
   {
     code: "FOB",
-    label: "FOB — Free on Board",
-    shortLabel: "Free on Board",
+    label: "FOB — Free on Board (incl. T1 Transfer in Transit Markets)",
+    shortLabel: "Free on Board / T1 Transfer",
     description:
-      "Seller clears gold for export and delivers to the designated international airport or departure hub at origin.",
+      "Seller clears gold for export and delivers to the designated international airport or departure hub at origin. Note: FOB can also be a T1 Transfer in Transit Markets.",
   },
   {
     code: "FCA",
@@ -101,6 +101,9 @@ export const CUSTOM_CIF_PROCEDURE_PREFIX = "CUSTOM:";
 
 export const CUSTOM_FINANCIER_NOTE =
   "Custom financier procedures are available upon request.";
+
+export const FOB_T1_NOTE =
+  "FOB can also be executed as a T1 Transfer in Transit Markets.";
 
 export const TRANSACTION_ROLES = ["Buyer", "Mandate", "Facilitator"] as const;
 export type TransactionRole = (typeof TRANSACTION_ROLES)[number];

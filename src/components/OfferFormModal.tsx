@@ -530,9 +530,14 @@ export function OfferFormModal({
                   type="text"
                   value={fobExwPaymentTerms}
                   onChange={(e) => setFobExwPaymentTerms(e.target.value)}
-                  placeholder="e.g., TT / MT103 Wire within 48 hours after final fire assay"
+                  placeholder="e.g., TT / MT103 Wire within 48 hours after final fire assay or T1 Transfer"
                   className="faber-input w-full px-3.5 py-2.5 text-sm"
                 />
+                {incoterms.includes("FOB") && (
+                  <p className="mt-1.5 text-[11px] text-[#F5EDD8]/55">
+                    Note: FOB can also be executed as a T1 Transfer in Transit Markets.
+                  </p>
+                )}
               </div>
             )}
           </div>

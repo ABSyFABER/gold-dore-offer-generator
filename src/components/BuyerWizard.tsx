@@ -29,6 +29,7 @@ import {
   DEFAULT_BOOKING_URL,
   DESTINATIONS,
   FOB_EXW_PAYMENT_OPTIONS,
+  FOB_T1_NOTE,
   INCOTERMS,
   ORIGIN_COUNTRIES,
   TRANSACTION_ROLE_OPTIONS,
@@ -133,7 +134,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
   const [quoteTargetOffer, setQuoteTargetOffer] =
     useState<QuoteTargetOffer | null>(null);
 
-  const isLocalTerm = form.incoterm === "FCA" || form.incoterm === "EXW";
+  const isLocalTerm =
+    form.incoterm === "FCA" ||
+    form.incoterm === "EXW" ||
+    form.incoterm === "FOB";
 
   const step4Title = useMemo(() => {
     if (form.incoterm === "FCA") return "Refinery";
@@ -148,10 +152,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     if (form.incoterm === "CIF") {
       return ["incoterm", "destination", "origin", "procedure", "contact"];
     }
-    if (form.incoterm === "FOB") {
-      return ["incoterm", "origin", "destination", "procedure", "contact"];
-    }
-    // FCA, EXW (or initial pre-selection): 4 streamlined steps — Destination is not applicable
+    // FOB (incl. T1 Transfer in Transit Markets), FCA, EXW: 4 streamlined steps — Destination is not applicable
     return ["incoterm", "origin", "procedure", "contact"];
   }, [form.incoterm]);
 
@@ -749,7 +750,9 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               label="Destination Market"
               value={
                 isLocalTerm
-                  ? "N/A (Local Settlement)"
+                  ? form.incoterm === "FOB"
+                    ? "N/A (FOB / T1 Transit)"
+                    : "N/A (Local Settlement)"
                   : form.destination === "Other"
                     ? `Other (${form.customDestination})`
                     : form.destination
@@ -877,8 +880,9 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
                 CIF asks for your destination market first and keeps the African
-                origin market for export procedures. FCA and EXW focus directly on
-                the African origin market &mdash; no destination market required.
+                origin market for export procedures. FOB (including T1 Transfer in
+                Transit Markets), FCA, and EXW focus directly on the African origin
+                market &mdash; no destination market required.
               </p>
             </div>
 
@@ -900,13 +904,11 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       if (term.code !== "CIF") {
                         updateField("cifProcedure", "");
                         updateField("customCifProcedure", "");
+                        updateField("destination", "");
+                        updateField("customDestination", "");
                       }
                       if (term.code !== "FOB" && term.code !== "EXW") {
                         updateField("fobExwPaymentCustom", "");
-                      }
-                      if (term.code === "FCA" || term.code === "EXW") {
-                        updateField("destination", "");
-                        updateField("customDestination", "");
                       }
                     }}
                     className={`faber-card flex flex-col justify-between rounded-xl p-5 text-left ${
@@ -1275,8 +1277,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step {step} &middot; {form.incoterm} Settlement Compatibility (
-                    {form.incoterm === "EXW" ? "25" : "20"} pts weight)
+                    Step {step} &middot; {form.incoterm} Settlement Compatibility
+                    (25 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     No conditional procedure required for {form.incoterm}
@@ -1286,6 +1288,20 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     against each offer&apos;s stated export and assay payment terms.
                   </p>
                 </div>
+
+                {form.incoterm === "FOB" && (
+                  <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#D4AF37]/45 bg-[#081326]/90 p-4">
+                    <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF37]" />
+                    <div className="text-xs leading-relaxed text-[#F5EDD8]/85">
+                      <p className="font-semibold text-[#E6C888]">
+                        FOB &mdash; T1 Transfer in Transit Markets
+                      </p>
+                      <p className="mt-0.5 text-[#F5EDD8]/70">
+                        {FOB_T1_NOTE}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="rounded-xl border border-[#C5A059]/35 bg-[#081326]/90 p-5">
                   <div className="flex items-start gap-3">

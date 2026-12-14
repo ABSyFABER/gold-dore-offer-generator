@@ -570,4 +570,54 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     });
     expect(invalidRole.success).toBe(false);
   });
+
+  it("allows FOB without destination and redistributes weights (35 Origin / 40 Incoterm / 25 Procedure)", () => {
+    const fobNoDest = buyerSubmissionSchema.safeParse({
+      destination: null,
+      originCountry: "Ghana",
+      incoterm: "FOB",
+      transactionRole: "Buyer",
+      buyerName: "Jane Doe",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(fobNoDest.success).toBe(true);
+
+    const fobOffer = makeOffer({
+      originCountry: "Ghana",
+      destinations: ["EU"],
+      incoterms: ["FOB"],
+      fobExwPaymentTerms: "T1 Transfer / MT103 Wire after Final Assay",
+    });
+
+    const perfectFob = scoreOffer(
+      {
+        destination: null,
+        originCountry: "Ghana",
+        incoterm: "FOB",
+      },
+      fobOffer
+    );
+    expect(perfectFob.destinationApplicable).toBe(false);
+    expect(perfectFob.originScore).toBe(35);
+    expect(perfectFob.incotermScore).toBe(40);
+    expect(perfectFob.procedureScore).toBe(25);
+    expect(perfectFob.score).toBe(100);
+    expect(perfectFob.isMatch).toBe(true);
+    expect(perfectFob.reasons.join(" ")).toContain(
+      "T1 Transfer in Transit Markets"
+    );
+
+    const wrongOriginFob = scoreOffer(
+      {
+        destination: null,
+        originCountry: "Kenya",
+        incoterm: "FOB",
+      },
+      fobOffer
+    );
+    expect(wrongOriginFob.score).toBe(65);
+    expect(wrongOriginFob.isMatch).toBe(false);
+  });
 });

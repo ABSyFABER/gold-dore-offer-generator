@@ -694,7 +694,13 @@ export function AdminDashboard({
                         <div className="flex flex-wrap gap-2 pt-1 text-xs">
                           <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#E6C888]">
                             {lead.destination === "N/A" ? (
-                              <>Origin: {lead.originCountry} (Local)</>
+                              <>
+                                Origin: {lead.originCountry} (
+                                {lead.incoterm === "FOB"
+                                  ? "FOB / T1 Transit"
+                                  : "Local"}
+                                )
+                              </>
                             ) : (
                               <>
                                 {lead.originCountry} &rarr;{" "}

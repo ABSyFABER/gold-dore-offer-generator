@@ -23,7 +23,12 @@ const inter = Inter({
   display: "swap",
 });
 
+const SHARE_IMAGE_URL = "/logos/gold-offer-generator-share.jpg";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    "https://gold-dore-offer-generator.buildandprotect.workers.dev"
+  ),
   title:
     "Gold Doré Offer Generator | A-B-Sy FABER Consulting & Gold Processing Taskforce",
   description:
@@ -40,8 +45,26 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Gold Doré Offer Generator — A-B-Sy FABER Consulting",
     description:
-      "Answer 4 structured questions and receive a verified Gold Doré supply offer PDF matched to your destination, origin, incoterm, and procedure.",
+      "Answer 4 structured questions and receive a verified Gold Doré supply offer PDF matched to your incoterm, market, and procedure.",
+    url: "https://gold-dore-offer-generator.buildandprotect.workers.dev",
+    siteName: "Gold Doré Offer Generator",
     type: "website",
+    images: [
+      {
+        url: SHARE_IMAGE_URL,
+        width: 1024,
+        height: 1024,
+        alt: "Gold Offer Generator — A-B-Sy FABER Consulting & Gold Processing Taskforce",
+        type: "image/jpeg",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Gold Doré Offer Generator — A-B-Sy FABER Consulting",
+    description:
+      "Answer 4 structured questions and receive a verified Gold Doré supply offer PDF matched to your incoterm, market, and procedure.",
+    images: [SHARE_IMAGE_URL],
   },
 };
 

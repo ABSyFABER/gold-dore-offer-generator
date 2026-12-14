@@ -42,6 +42,16 @@ export const metadata: Metadata = {
     "CIF Gold Doré",
     "African Gold Sourcing",
   ],
+  icons: {
+    icon: [
+      { url: "/icon.png?v=2", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico?v=2",
+    apple: [
+      { url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" },
+    ],
+  },
   openGraph: {
     title: "Gold Doré Offer Generator — A-B-Sy FABER Consulting",
     description:

@@ -541,4 +541,33 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     });
     expect(tooShort.success).toBe(false);
   });
+
+  it("accepts Buyer, Mandate, and Facilitator transaction roles and rejects unknown roles", () => {
+    for (const role of ["Buyer", "Mandate", "Facilitator"] as const) {
+      const res = buyerSubmissionSchema.safeParse({
+        originCountry: "Ghana",
+        incoterm: "EXW",
+        transactionRole: role,
+        buyerName: "Jane Doe",
+        buyerCompany: "Bullion Desk",
+        buyerEmail: "jane@bullion.com",
+        buyerPhone: "+971 50 111 2222",
+      });
+      expect(res.success).toBe(true);
+      if (res.success) {
+        expect(res.data.transactionRole).toBe(role);
+      }
+    }
+
+    const invalidRole = buyerSubmissionSchema.safeParse({
+      originCountry: "Ghana",
+      incoterm: "EXW",
+      transactionRole: "RandomRole",
+      buyerName: "Jane Doe",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(invalidRole.success).toBe(false);
+  });
 });

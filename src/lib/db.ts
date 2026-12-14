@@ -60,6 +60,7 @@ export interface OfferWritePayload {
 }
 
 export interface LeadWritePayload {
+  transactionRole: string;
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
@@ -120,6 +121,7 @@ export interface AdminQuoteRequestRecord {
 
 export interface AdminLeadRecord {
   id: string;
+  transactionRole: string;
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
@@ -457,15 +459,16 @@ export async function createLeadWithScores(
     db
       .prepare(
         `INSERT INTO "Lead" (
-          id, buyerName, buyerCompany, buyerEmail, buyerPhone,
+          id, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
           destination, customDestination, originCountry, incoterm,
           fcaRefinery, cifProcedure, fobExwPaymentPref,
           quantityKg, priceBasisNote, purityExpectation, timeline, remarks,
           bestMatchScore, isUnmatched, bestOfferId, createdAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         leadId,
+        lead.transactionRole || "Buyer",
         lead.buyerName,
         lead.buyerCompany,
         lead.buyerEmail,
@@ -638,6 +641,7 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
 
   return leadsRes.results.map((l) => ({
     id: String(l.id),
+    transactionRole: l.transactionRole ? String(l.transactionRole) : "Buyer",
     buyerName: String(l.buyerName),
     buyerCompany: String(l.buyerCompany),
     buyerEmail: String(l.buyerEmail),

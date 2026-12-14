@@ -31,6 +31,7 @@ import {
   FOB_EXW_PAYMENT_OPTIONS,
   INCOTERMS,
   ORIGIN_COUNTRIES,
+  TRANSACTION_ROLE_OPTIONS,
   getCifProcedureShortLabel,
   getIncotermLabel,
 } from "@/lib/constants";
@@ -83,6 +84,7 @@ interface WizardFormState {
   purityExpectation: string;
   timeline: string;
   remarks: string;
+  transactionRole: string;
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
@@ -105,6 +107,7 @@ const INITIAL_STATE: WizardFormState = {
   purityExpectation: "",
   timeline: "",
   remarks: "",
+  transactionRole: "",
   buyerName: "",
   buyerCompany: "",
   buyerEmail: "",
@@ -250,6 +253,12 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     e.preventDefault();
     setStepError(null);
 
+    if (!form.transactionRole) {
+      setStepError(
+        "Please select your role in the transaction (Buyer, Mandate, or Facilitator)."
+      );
+      return;
+    }
     if (form.buyerName.trim().length < 2) {
       setStepError("Please enter your full name.");
       return;
@@ -299,6 +308,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
         purityExpectation: form.purityExpectation.trim() || null,
         timeline: form.timeline.trim() || null,
         remarks: form.remarks.trim() || null,
+        transactionRole: form.transactionRole,
         buyerName: form.buyerName.trim(),
         buyerCompany: form.buyerCompany.trim(),
         buyerEmail: form.buyerEmail.trim(),
@@ -1502,16 +1512,57 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               </div>
             </div>
 
-            {/* Required Buyer Contact Section */}
+            {/* Required Contact Details Section */}
             <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-5">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <h3 className="font-label flex items-center gap-2 text-[11px] text-[#E6C888]">
                   <Building2 className="h-3.5 w-3.5 text-[#D4AF37]" />
-                  Buyer Contact Details (Required)
+                  Contact Details (Required)
                 </h3>
                 <span className="text-[11px] text-[#F5EDD8]/55">
                   Strictly confidential
                 </span>
+              </div>
+
+              {/* Role in the Transaction */}
+              <div className="mb-5">
+                <p className="mb-2 block text-xs font-medium text-[#F5EDD8]/85">
+                  Your Role in the Transaction *
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Your role in the transaction"
+                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                >
+                  {TRANSACTION_ROLE_OPTIONS.map((role) => {
+                    const selected = form.transactionRole === role.value;
+                    return (
+                      <button
+                        key={role.value}
+                        id={`role-${role.value.toLowerCase()}`}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => updateField("transactionRole", role.value)}
+                        className={`faber-card flex items-center justify-between rounded-lg px-3.5 py-3 text-left transition-all ${
+                          selected ? "faber-card-selected" : ""
+                        }`}
+                      >
+                        <div>
+                          <p className="font-heading text-sm font-semibold text-[#F5EDD8]">
+                            {role.label}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#F5EDD8]/60">
+                            {role.subtitle}
+                          </p>
+                        </div>
+                        {selected && (
+                          <Check className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

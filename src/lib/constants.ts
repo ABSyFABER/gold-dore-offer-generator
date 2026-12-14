@@ -102,6 +102,27 @@ export const CUSTOM_CIF_PROCEDURE_PREFIX = "CUSTOM:";
 export const CUSTOM_FINANCIER_NOTE =
   "Custom financier procedures are available upon request.";
 
+export const TRANSACTION_ROLES = ["Buyer", "Mandate", "Facilitator"] as const;
+export type TransactionRole = (typeof TRANSACTION_ROLES)[number];
+
+export const TRANSACTION_ROLE_OPTIONS = [
+  {
+    value: "Buyer" as const,
+    label: "Buyer",
+    subtitle: "Direct Principal / End Buyer",
+  },
+  {
+    value: "Mandate" as const,
+    label: "Mandate",
+    subtitle: "Authorized Buyer Mandate",
+  },
+  {
+    value: "Facilitator" as const,
+    label: "Facilitator",
+    subtitle: "Intermediary / Broker",
+  },
+] as const;
+
 export const FOB_EXW_PAYMENT_OPTIONS = [
   "Standard (Compatible with Offer Terms)",
   "TT / MT103 Wire after Final Assay",

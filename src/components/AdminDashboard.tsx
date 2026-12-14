@@ -46,6 +46,7 @@ export interface AdminQuoteRequestDTO {
 
 export interface AdminLeadDTO {
   id: string;
+  transactionRole?: string;
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
@@ -657,6 +658,9 @@ export function AdminDashboard({
                               {lead.buyerCompany}
                             </span>
                           </h3>
+                          <span className="rounded-full border border-[#C5A059]/45 bg-[#0A1628] px-2.5 py-0.5 font-label text-[10px] text-[#E6C888]">
+                            {lead.transactionRole || "Buyer"}
+                          </span>
                           {lead.isUnmatched ? (
                             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
                               <AlertTriangle className="h-3 w-3" />

@@ -5,6 +5,7 @@ import {
   INCOTERMS,
   OFFER_STATUSES,
   ORIGIN_COUNTRIES,
+  TRANSACTION_ROLES,
 } from "./constants";
 
 const INCOTERM_CODES = INCOTERMS.map((i) => i.code) as [string, ...string[]];
@@ -72,6 +73,7 @@ export const buyerSubmissionSchema = z
     timeline: z.string().max(150).optional().nullable(),
     remarks: z.string().max(1500).optional().nullable(),
 
+    transactionRole: z.enum(TRANSACTION_ROLES).default("Buyer"),
     buyerName: z.string().min(2, "Full name is required").max(120),
     buyerCompany: z.string().min(2, "Company name is required").max(160),
     buyerEmail: z.string().email("Please enter a valid business email").max(160),

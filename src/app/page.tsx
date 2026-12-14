@@ -135,22 +135,22 @@ export default async function HomePage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <WeightCard
-                points="30 pts"
+                points="30–40 pts"
                 title="Incoterm Structure"
                 detail="Exact FOB, FCA, EXW, or CIF alignment across multi-incoterm offers."
               />
               <WeightCard
-                points="25 pts"
+                points="25 pts (CIF/FOB)"
                 title="Destination Market"
-                detail="Approved delivery corridor (UAE, EU, Hong Kong, Singapore, USA, or custom)."
+                detail="Approved delivery corridor for export terms; redistributed automatically for local FCA & EXW."
               />
               <WeightCard
-                points="25 pts"
+                points="25–35 pts"
                 title="Origin Market"
-                detail="Exact match across 10 vetted African export jurisdictions."
+                detail="Exact match across 10 African markets (relevant for CIF procedures and all local FCA/EXW lots)."
               />
               <WeightCard
-                points="20 pts"
+                points="20–25 pts"
                 title="Procedure Detail"
                 detail="FCA refinery acceptance, CIF financial instrument, or FOB/EXW payment terms."
               />

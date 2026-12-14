@@ -44,7 +44,10 @@ export function sanitizeStringArray(values: string[] | undefined, maxLength = 15
 
 export const buyerSubmissionSchema = z
   .object({
-    destination: z.enum(DESTINATIONS),
+    destination: z
+      .union([z.enum(DESTINATIONS), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => (v === "" || v === undefined ? null : v)),
     customDestination: z.string().max(120).optional().nullable(),
     originCountry: z.enum(ORIGIN_COUNTRIES),
     incoterm: z.enum(INCOTERM_CODES as [string, ...string[]]),
@@ -54,6 +57,7 @@ export const buyerSubmissionSchema = z
 
     quantityKg: z
       .union([z.number(), z.string(), z.null(), z.undefined()])
+      .optional()
       .transform((val) => {
         if (val === null || val === undefined || val === "") return null;
         const num = typeof val === "number" ? val : Number(val);
@@ -77,11 +81,23 @@ export const buyerSubmissionSchema = z
       .regex(/^[+\d\s().-]+$/, "Please enter a valid phone number"),
   })
   .superRefine((data, ctx) => {
-    if (data.destination === "Other" && !sanitizeText(data.customDestination, 120)) {
+    const needsDestination = data.incoterm === "CIF" || data.incoterm === "FOB";
+    if (needsDestination && !data.destination) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destination"],
+        message: "Please select your destination market.",
+      });
+    }
+    if (
+      needsDestination &&
+      data.destination === "Other" &&
+      !sanitizeText(data.customDestination, 120)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["customDestination"],
-        message: "Please specify your purchase destination.",
+        message: "Please specify your destination market.",
       });
     }
     if (data.incoterm === "FCA" && !sanitizeText(data.fcaRefinery, 150)) {

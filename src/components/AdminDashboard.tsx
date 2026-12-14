@@ -637,11 +637,17 @@ export function AdminDashboard({
 
                         <div className="flex flex-wrap gap-2 pt-1 text-xs">
                           <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#E6C888]">
-                            {lead.originCountry} &rarr;{" "}
-                            {lead.destination === "Other" &&
-                            lead.customDestination
-                              ? `Other (${lead.customDestination})`
-                              : lead.destination}
+                            {lead.destination === "N/A" ? (
+                              <>Origin: {lead.originCountry} (Local)</>
+                            ) : (
+                              <>
+                                {lead.originCountry} &rarr;{" "}
+                                {lead.destination === "Other" &&
+                                lead.customDestination
+                                  ? `Other (${lead.customDestination})`
+                                  : lead.destination}
+                              </>
+                            )}
                           </span>
                           <span className="rounded border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1 text-[#F5EDD8]">
                             {lead.incoterm}

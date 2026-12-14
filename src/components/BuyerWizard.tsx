@@ -118,6 +118,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
   const [result, setResult] = useState<MatchApiResponse | null>(null);
   const [showScoreDetails, setShowScoreDetails] = useState(false);
 
+  const isLocalTerm = form.incoterm === "FCA" || form.incoterm === "EXW";
+
   const step4Title = useMemo(() => {
     if (form.incoterm === "FCA") return "Refinery";
     if (form.incoterm === "CIF") return "Procedure";
@@ -131,33 +133,28 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     if (form.incoterm === "CIF") {
       return ["incoterm", "destination", "origin", "procedure", "contact"];
     }
-    return ["incoterm", "origin", "destination", "procedure", "contact"];
+    if (form.incoterm === "FOB") {
+      return ["incoterm", "origin", "destination", "procedure", "contact"];
+    }
+    // FCA, EXW (or initial pre-selection): 4 streamlined steps — Destination is not applicable
+    return ["incoterm", "origin", "procedure", "contact"];
   }, [form.incoterm]);
 
-  const currentStepKind = stepSequence[step - 1];
+  const totalSteps = stepSequence.length;
+  const currentStepKind = stepSequence[step - 1] ?? "incoterm";
 
   const stepsMeta = useMemo(() => {
-    const step2Label =
-      form.incoterm === "CIF"
-        ? "Destination"
-        : form.incoterm
-          ? "Origin (Africa)"
-          : "Market";
-    const step3Label =
-      form.incoterm === "CIF"
-        ? "Origin (Africa)"
-        : form.incoterm
-          ? "Destination"
-          : "Market";
-
-    return [
-      { num: 1, label: "Incoterm" },
-      { num: 2, label: step2Label },
-      { num: 3, label: step3Label },
-      { num: 4, label: step4Title },
-      { num: 5, label: "Details & Contact" },
-    ];
-  }, [form.incoterm, step4Title]);
+    return stepSequence.map((kind, idx) => {
+      let label = "";
+      if (kind === "incoterm") label = "Incoterm";
+      else if (kind === "destination") label = "Destination";
+      else if (kind === "origin")
+        label = form.incoterm ? "Origin (Africa)" : "Market";
+      else if (kind === "procedure") label = step4Title;
+      else label = "Details & Contact";
+      return { num: idx + 1, label };
+    });
+  }, [stepSequence, form.incoterm, step4Title]);
 
   const updateField = <K extends keyof WizardFormState>(
     key: K,
@@ -208,7 +205,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
 
   const handleNext = () => {
     if (!validateCurrentStep()) return;
-    setStep((s) => Math.min(5, s + 1));
+    setStep((s) => Math.min(totalSteps, s + 1));
   };
 
   const handleBack = () => {
@@ -247,9 +244,11 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     setIsSubmitting(true);
     try {
       const payload = {
-        destination: form.destination,
+        destination: isLocalTerm ? null : form.destination,
         customDestination:
-          form.destination === "Other" ? form.customDestination.trim() : null,
+          !isLocalTerm && form.destination === "Other"
+            ? form.customDestination.trim()
+            : null,
         originCountry: form.originCountry,
         incoterm: form.incoterm,
         fcaRefinery: form.incoterm === "FCA" ? resolvedFcaRefinery : null,
@@ -471,18 +470,25 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               {showScoreDetails && (
                 <div className="mt-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 text-xs">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    <ScorePill label="Origin" value={`${breakdown.originScore}/25`} />
+                    <ScorePill
+                      label="Origin"
+                      value={`${breakdown.originScore}/${breakdown.originMax}`}
+                    />
                     <ScorePill
                       label="Destination"
-                      value={`${breakdown.destinationScore}/25`}
+                      value={
+                        breakdown.destinationApplicable
+                          ? `${breakdown.destinationScore}/${breakdown.destinationMax}`
+                          : "N/A"
+                      }
                     />
                     <ScorePill
                       label="Incoterm"
-                      value={`${breakdown.incotermScore}/30`}
+                      value={`${breakdown.incotermScore}/${breakdown.incotermMax}`}
                     />
                     <ScorePill
                       label="Procedure"
-                      value={`${breakdown.procedureScore}/20`}
+                      value={`${breakdown.procedureScore}/${breakdown.procedureMax}`}
                     />
                     <ScorePill
                       label="Qty Bonus"
@@ -637,16 +643,18 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryCell label="Incoterm" value={form.incoterm} />
+            <SummaryCell label="Origin Market" value={form.originCountry} />
             <SummaryCell
-              label="Destination"
+              label="Destination Market"
               value={
-                form.destination === "Other"
-                  ? `Other (${form.customDestination})`
-                  : form.destination
+                isLocalTerm
+                  ? "N/A (Local Settlement)"
+                  : form.destination === "Other"
+                    ? `Other (${form.customDestination})`
+                    : form.destination
               }
             />
-            <SummaryCell label="Origin Country" value={form.originCountry} />
-            <SummaryCell label="Incoterm" value={form.incoterm} />
             <SummaryCell
               label="Best Current Fit"
               value={`${result.bestScore}% (Threshold: 75%)`}
@@ -691,11 +699,15 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             Buyer Requirement Wizard
           </span>
           <span className="font-label text-[11px] text-[#E6C888]">
-            Step {step} of 5
+            Step {step} of {totalSteps}
           </span>
         </div>
 
-        <ol className="grid grid-cols-5 gap-2">
+        <ol
+          className={`grid gap-2 ${
+            totalSteps === 4 ? "grid-cols-4" : "grid-cols-5"
+          }`}
+        >
           {stepsMeta.map((s) => {
             const isActive = s.num === step;
             const isComplete = s.num < step;
@@ -748,15 +760,16 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           <div key="step-incoterm" className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step 1 &middot; Trade Structure (30 pts weight)
+                Step 1 &middot; Trade Structure ({isLocalTerm ? "40" : "30"} pts
+                weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Which incoterms are you looking for?
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
-                Select your preferred incoterm first &mdash; CIF leads with your
-                destination market, while FCA, EXW, and FOB begin with the African
-                origin market.
+                CIF asks for your destination market first and keeps the African
+                origin market for export procedures. FCA and EXW focus directly on
+                the African origin market &mdash; no destination market required.
               </p>
             </div>
 
@@ -777,6 +790,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       }
                       if (term.code !== "CIF") {
                         updateField("cifProcedure", "");
+                      }
+                      if (term.code === "FCA" || term.code === "EXW") {
+                        updateField("destination", "");
+                        updateField("customDestination", "");
                       }
                     }}
                     className={`faber-card flex flex-col justify-between rounded-xl p-5 text-left ${
@@ -892,14 +909,16 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           <div key={`step-origin-${step}`} className="animate-step-reveal">
             <div className="mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step {step} &middot; Origin Market &mdash; African Markets (25 pts weight)
+                Step {step} &middot; Origin Market &mdash; African Markets (
+                {isLocalTerm ? "35" : "25"} pts weight)
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Select your preferred origin market (African Markets)
               </h2>
               <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
-                Choose the African sourcing origin covered by the Gold Processing
-                Taskforce supply corridor.
+                {form.incoterm === "CIF"
+                  ? "Origin jurisdiction stays relevant for CIF export procedures and seller logistics."
+                  : "Choose the African sourcing origin covered by the Gold Processing Taskforce supply corridor."}
               </p>
             </div>
 
@@ -934,14 +953,17 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
         )}
 
-        {/* STEP 4: CONDITIONAL PROCEDURE / REFINERY */}
-        {step === 4 && (
-          <div key={`step-4-${form.incoterm}`} className="animate-step-reveal">
+        {/* CONDITIONAL PROCEDURE / REFINERY (Step 3 for FCA/EXW, Step 4 for CIF/FOB) */}
+        {currentStepKind === "procedure" && (
+          <div
+            key={`step-proc-${step}-${form.incoterm}`}
+            className="animate-step-reveal"
+          >
             {form.incoterm === "FCA" && (
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step 4 &middot; FCA Cash &amp; Carry Detail (20 pts weight)
+                    Step {step} &middot; FCA Cash &amp; Carry Detail (25 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     Select your Refinery of Choice
@@ -1036,7 +1058,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step 4 &middot; CIF Financial Procedure (20 pts weight)
+                    Step {step} &middot; CIF Financial Procedure (20 pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     Select your Procedure of Choice
@@ -1093,8 +1115,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               <div>
                 <div className="mb-6">
                   <p className="font-label text-[10px] text-[#C5A059]">
-                    Step 4 &middot; {form.incoterm} Settlement Compatibility (20 pts
-                    weight)
+                    Step {step} &middot; {form.incoterm} Settlement Compatibility (
+                    {form.incoterm === "EXW" ? "25" : "20"} pts weight)
                   </p>
                   <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                     No conditional procedure required for {form.incoterm}
@@ -1148,12 +1170,12 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
         )}
 
-        {/* STEP 5: OPTIONAL CONTEXT & LEAD CAPTURE */}
-        {step === 5 && (
-          <div key="step-5" className="animate-step-reveal space-y-8">
+        {/* FINAL STEP: OPTIONAL CONTEXT & LEAD CAPTURE */}
+        {currentStepKind === "contact" && (
+          <div key="step-contact" className="animate-step-reveal space-y-8">
             <div>
               <p className="font-label text-[10px] text-[#C5A059]">
-                Step 5 &middot; Final Details &amp; Offer Generation
+                Step {step} &middot; Final Details &amp; Offer Generation
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Optional specifications &amp; your contact details
@@ -1170,13 +1192,19 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 Selected:
               </span>
               <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
-                {form.originCountry} &rarr;{" "}
-                {form.destination === "Other"
-                  ? form.customDestination
-                  : form.destination}
+                {form.incoterm}
               </span>
               <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
-                {form.incoterm}
+                {isLocalTerm ? (
+                  <>Origin: {form.originCountry}</>
+                ) : (
+                  <>
+                    {form.originCountry} &rarr;{" "}
+                    {form.destination === "Other"
+                      ? form.customDestination
+                      : form.destination}
+                  </>
+                )}
               </span>
               {form.incoterm === "FCA" && resolvedFcaRefinery && (
                 <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[#E6C888]">
@@ -1392,7 +1420,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </div>
           )}
 
-          {step < 5 ? (
+          {step < totalSteps ? (
             <button
               key="wizard-next"
               id="wizard-next-btn"

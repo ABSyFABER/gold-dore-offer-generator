@@ -237,6 +237,73 @@ describe("Offer Matching Engine", () => {
     expect(exact.procedureScore).toBe(20);
     expect(exact.score).toBe(100);
   });
+
+  it("redistributes weights cleanly (35 Origin / 40 Incoterm / 25 Procedure) when FCA or EXW omits destination", () => {
+    const fcaOffer = makeOffer({
+      originCountry: "Ghana",
+      destinations: ["EU"], // irrelevant for local FCA
+      incoterms: ["FCA"],
+      fcaRefineries: ["Emirates Gold", "Gold Coast Refinery"],
+    });
+
+    // Exact origin + exact FCA + exact refinery = 100%
+    const perfectFca = scoreOffer(
+      {
+        destination: null,
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Gold Coast Refinery",
+      },
+      fcaOffer
+    );
+    expect(perfectFca.destinationApplicable).toBe(false);
+    expect(perfectFca.originScore).toBe(35);
+    expect(perfectFca.incotermScore).toBe(40);
+    expect(perfectFca.procedureScore).toBe(25);
+    expect(perfectFca.score).toBe(100);
+    expect(perfectFca.isMatch).toBe(true);
+
+    // Exact origin + exact FCA + different refinery = 75% (threshold)
+    const diffRefinery = scoreOffer(
+      {
+        originCountry: "Ghana",
+        incoterm: "FCA",
+        fcaRefinery: "Rand Refinery",
+      },
+      fcaOffer
+    );
+    expect(diffRefinery.score).toBe(75);
+    expect(diffRefinery.isMatch).toBe(true);
+
+    // Wrong origin + exact FCA + exact refinery = 65% (< 75%, rejected)
+    const wrongOrigin = scoreOffer(
+      {
+        originCountry: "Kenya",
+        incoterm: "FCA",
+        fcaRefinery: "Gold Coast Refinery",
+      },
+      fcaOffer
+    );
+    expect(wrongOrigin.score).toBe(65);
+    expect(wrongOrigin.isMatch).toBe(false);
+
+    // EXW without destination: exact origin + EXW + compatible terms = 100%
+    const exwOffer = makeOffer({
+      originCountry: "Kenya",
+      incoterms: ["EXW"],
+      fobExwPaymentTerms: "Cash / Wire after Assay",
+    });
+    const perfectExw = scoreOffer(
+      {
+        originCountry: "Kenya",
+        incoterm: "EXW",
+      },
+      exwOffer
+    );
+    expect(perfectExw.destinationApplicable).toBe(false);
+    expect(perfectExw.score).toBe(100);
+    expect(perfectExw.isMatch).toBe(true);
+  });
 });
 
 describe("Confidentiality, Sanitization & PDF Generation", () => {
@@ -309,8 +376,40 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       "Hello alert(1) Gold"
     );
 
+    const fcaWithoutDest = buyerSubmissionSchema.safeParse({
+      destination: null,
+      originCountry: "Ghana",
+      incoterm: "FCA",
+      fcaRefinery: "Emirates Gold",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(fcaWithoutDest.success).toBe(true);
+
+    const exwWithoutDest = buyerSubmissionSchema.safeParse({
+      originCountry: "Kenya",
+      incoterm: "EXW",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(exwWithoutDest.success).toBe(true);
+
+    const cifWithoutDest = buyerSubmissionSchema.safeParse({
+      originCountry: "Uganda",
+      incoterm: "CIF",
+      cifProcedure: "TEN_NINETY",
+      buyerName: "Jane Buyer",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(cifWithoutDest.success).toBe(false);
+
     const missingRefinery = buyerSubmissionSchema.safeParse({
-      destination: "UAE",
       originCountry: "Ghana",
       incoterm: "FCA",
       fcaRefinery: "",

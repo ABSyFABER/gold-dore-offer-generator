@@ -28,10 +28,13 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
+    const isLocalTerm = data.incoterm === "FCA" || data.incoterm === "EXW";
+    const resolvedDestination = isLocalTerm ? null : (data.destination ?? null);
+
     const sanitized = {
-      destination: data.destination,
+      destination: resolvedDestination,
       customDestination:
-        data.destination === "Other"
+        !isLocalTerm && resolvedDestination === "Other"
           ? sanitizeOptionalText(data.customDestination, 120)
           : null,
       originCountry: data.originCountry,
@@ -65,6 +68,7 @@ export async function POST(request: NextRequest) {
     const lead = await createLeadWithScores(
       {
         ...sanitized,
+        destination: sanitized.destination ?? "N/A",
         bestMatchScore: evaluation.bestScore,
         isUnmatched,
         bestOfferId,

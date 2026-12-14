@@ -13,6 +13,7 @@ import {
   ChevronUp,
   Download,
   FileCheck2,
+  FileSignature,
   Globe2,
   Loader2,
   Lock,
@@ -35,6 +36,10 @@ import {
 } from "@/lib/constants";
 import type { ScoreBreakdown } from "@/lib/matching";
 import type { PublicOfferDTO } from "@/lib/offers";
+import {
+  FollowUpRequestPanel,
+  type QuoteTargetOffer,
+} from "./FollowUpRequestPanel";
 
 export interface RefineryOption {
   id: string;
@@ -122,6 +127,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<MatchApiResponse | null>(null);
   const [showScoreDetails, setShowScoreDetails] = useState(false);
+  const [quoteTargetOffer, setQuoteTargetOffer] =
+    useState<QuoteTargetOffer | null>(null);
 
   const isLocalTerm = form.incoterm === "FCA" || form.incoterm === "EXW";
 
@@ -315,6 +322,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
 
       setResult(data);
       setShowScoreDetails(false);
+      setQuoteTargetOffer(null);
     } catch {
       setStepError(
         "Network error while matching offers. Please try again momentarily."
@@ -329,6 +337,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     setStep(1);
     setForm(INITIAL_STATE);
     setStepError(null);
+    setQuoteTargetOffer(null);
   };
 
   // ---------------- RESULTS VIEW ----------------
@@ -548,18 +557,52 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 Download Offer PDF ({offer.referenceCode})
               </a>
 
-              <a
-                id="book-call-matched-btn"
-                href={bookingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-gold-outline flex w-full items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-xs sm:text-sm"
-              >
-                <Calendar className="h-4 w-4 text-[#D4AF37]" />
-                Book a call to discuss this offer
-              </a>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button
+                  id="request-quote-matched-btn"
+                  type="button"
+                  onClick={() =>
+                    setQuoteTargetOffer({
+                      id: offer.id,
+                      referenceCode: offer.referenceCode,
+                      originCountry: offer.originCountry,
+                    })
+                  }
+                  className="btn-gold-outline flex w-full items-center justify-center gap-2.5 rounded-lg px-5 py-3.5 text-xs sm:text-sm"
+                >
+                  <FileSignature className="h-4 w-4 text-[#D4AF37]" />
+                  Request a Formal Quote
+                </button>
+
+                <a
+                  id="book-call-matched-btn"
+                  href={bookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-gold-outline flex w-full items-center justify-center gap-2.5 rounded-lg px-5 py-3.5 text-xs sm:text-sm"
+                >
+                  <Calendar className="h-4 w-4 text-[#D4AF37]" />
+                  Book a call to discuss this offer
+                </a>
+              </div>
             </div>
           </div>
+
+          {/* Inline Quote Request Panel (when buyer clicks Request a Quote on primary or alternative offer) */}
+          {quoteTargetOffer && (
+            <div className="mt-6">
+              <FollowUpRequestPanel
+                key={quoteTargetOffer.id}
+                mode="QUOTE"
+                leadId={result.leadId}
+                offer={quoteTargetOffer}
+                defaultQuantityKg={form.quantityKg}
+                defaultPricing={form.priceBasisNote}
+                defaultTimeline={form.timeline}
+                onClose={() => setQuoteTargetOffer(null)}
+              />
+            </div>
+          )}
 
           {/* Alternative Qualifying Matches (Top 1–3 >= 75%) */}
           {result.alternatives.length > 0 && (
@@ -617,15 +660,31 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       </dl>
                     </div>
 
-                    <a
-                      href={`/api/offers/${alt.id}/pdf?leadId=${encodeURIComponent(
-                        result.leadId
-                      )}`}
-                      className="btn-gold-outline mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md px-3 py-2.5 text-[11px]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download PDF
-                    </a>
+                    <div className="mt-5 flex flex-col gap-2">
+                      <a
+                        href={`/api/offers/${alt.id}/pdf?leadId=${encodeURIComponent(
+                          result.leadId
+                        )}`}
+                        className="btn-gold-outline inline-flex w-full items-center justify-center gap-2 rounded-md px-3 py-2.5 text-[11px]"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download PDF
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQuoteTargetOffer({
+                            id: alt.id,
+                            referenceCode: alt.referenceCode,
+                            originCountry: alt.originCountry,
+                          })
+                        }
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#C5A059]/30 bg-[#0A1628]/80 px-3 py-2 text-[11px] font-medium text-[#E6C888] transition-colors hover:border-[#D4AF37] hover:bg-[#C5A059]/15"
+                      >
+                        <FileSignature className="h-3.5 w-3.5 text-[#D4AF37]" />
+                        Request Quote
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -650,7 +709,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     return (
       <div
         id="unmatched-results"
-        className="faber-panel animate-step-reveal rounded-2xl p-6 sm:p-10"
+        className="faber-panel animate-step-reveal space-y-6 rounded-2xl p-6 sm:p-10"
       >
         <div className="rounded-xl border border-amber-400/45 bg-amber-950/30 p-6">
           <div className="flex items-start gap-4">
@@ -665,9 +724,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 No exact match yet
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F5EDD8]/85">
-                Your requirement has been recorded. Book a call so we can source a
-                matching consignment for you directly through our vetted African
-                supply network and the Gold Processing Taskforce channel.
+                Your requirement has been recorded. Enter your preferences below to
+                request a tailored offer structured for your desk, or book a call so
+                we can source a matching consignment directly through our vetted
+                African supply network.
               </p>
             </div>
           </div>
@@ -691,7 +751,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             />
           </div>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <a
               id="book-call-unmatched-btn"
               href={bookingUrl}
@@ -712,6 +772,15 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </button>
           </div>
         </div>
+
+        {/* Inline Tailored Offer Request Form */}
+        <FollowUpRequestPanel
+          mode="TAILORED_OFFER"
+          leadId={result.leadId}
+          defaultQuantityKg={form.quantityKg}
+          defaultPricing={form.priceBasisNote}
+          defaultTimeline={form.timeline}
+        />
       </div>
     );
   }

@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Download,
   Edit3,
+  FileSignature,
   FileText,
   Inbox,
   Layers,
@@ -26,6 +27,22 @@ import {
 import type { AdminOfferDTO } from "@/lib/offers";
 import type { RefineryOption } from "./BuyerWizard";
 import { OfferFormModal } from "./OfferFormModal";
+
+export interface AdminQuoteRequestDTO {
+  id: string;
+  requestType: "QUOTE" | "TAILORED_OFFER";
+  preferredTerms: string;
+  targetQuantityKg: number | null;
+  targetPricing: string | null;
+  deliveryTimeline: string | null;
+  status: string;
+  createdAt: string;
+  offer: {
+    id: string;
+    referenceCode: string;
+    title: string;
+  } | null;
+}
 
 export interface AdminLeadDTO {
   id: string;
@@ -70,6 +87,7 @@ export interface AdminLeadDTO {
       originCountry: string;
     };
   }>;
+  quoteRequests?: AdminQuoteRequestDTO[];
 }
 
 interface AdminDashboardProps {
@@ -95,9 +113,9 @@ export function AdminDashboard({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Lead filters & expanded rows
-  const [leadFilter, setLeadFilter] = useState<"ALL" | "MATCHED" | "UNMATCHED">(
-    "ALL"
-  );
+  const [leadFilter, setLeadFilter] = useState<
+    "ALL" | "MATCHED" | "UNMATCHED" | "REQUESTS"
+  >("ALL");
   const [expandedLeadId, setExpandedLeadId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -105,10 +123,20 @@ export function AdminDashboard({
     const published = offers.filter((o) => o.status === "PUBLISHED").length;
     const totalLeads = leads.length;
     const unmatchedLeads = leads.filter((l) => l.isUnmatched).length;
+    const leadsWithRequests = leads.filter(
+      (l) => (l.quoteRequests?.length ?? 0) > 0
+    ).length;
     const matchedLeads = totalLeads - unmatchedLeads;
     const matchRate =
       totalLeads > 0 ? Math.round((matchedLeads / totalLeads) * 100) : 0;
-    return { published, totalOffers: offers.length, totalLeads, unmatchedLeads, matchRate };
+    return {
+      published,
+      totalOffers: offers.length,
+      totalLeads,
+      unmatchedLeads,
+      leadsWithRequests,
+      matchRate,
+    };
   }, [offers, leads]);
 
   const suggestedRefCode = useMemo(() => {
@@ -136,6 +164,7 @@ export function AdminDashboard({
     return leads.filter((l) => {
       if (leadFilter === "MATCHED") return !l.isUnmatched;
       if (leadFilter === "UNMATCHED") return l.isUnmatched;
+      if (leadFilter === "REQUESTS") return (l.quoteRequests?.length ?? 0) > 0;
       return true;
     });
   }, [leads, leadFilter]);
@@ -581,6 +610,10 @@ export function AdminDashboard({
                   id: "UNMATCHED",
                   label: `Unmatched Demand (${stats.unmatchedLeads})`,
                 },
+                {
+                  id: "REQUESTS",
+                  label: `Quote / Tailored Requests (${stats.leadsWithRequests})`,
+                },
               ] as const
             ).map((f) => (
               <button
@@ -606,6 +639,13 @@ export function AdminDashboard({
             <div className="space-y-3.5">
               {filteredLeads.map((lead) => {
                 const expanded = expandedLeadId === lead.id;
+                const leadRequests = lead.quoteRequests ?? [];
+                const hasTailoredReq = leadRequests.some(
+                  (r) => r.requestType === "TAILORED_OFFER"
+                );
+                const hasQuoteReq = leadRequests.some(
+                  (r) => r.requestType === "QUOTE"
+                );
                 return (
                   <div key={lead.id} className="faber-panel rounded-xl p-5">
                     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
@@ -626,6 +666,18 @@ export function AdminDashboard({
                             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/45 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
                               <CheckCircle2 className="h-3 w-3" />
                               Matched ({lead.bestMatchScore}%)
+                            </span>
+                          )}
+                          {hasQuoteReq && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/60 bg-[#C5A059]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#E6C888]">
+                              <FileSignature className="h-3 w-3" />
+                              Quote Requested
+                            </span>
+                          )}
+                          {hasTailoredReq && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/60 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#FFD700]">
+                              <FileSignature className="h-3 w-3" />
+                              Tailored Offer Requested
                             </span>
                           )}
                         </div>
@@ -704,6 +756,8 @@ export function AdminDashboard({
                             <>
                               <ChevronDown className="h-3.5 w-3.5" /> Inspect
                               scores &amp; notes
+                              {leadRequests.length > 0 &&
+                                ` (${leadRequests.length} req)`}
                             </>
                           )}
                         </button>
@@ -712,6 +766,79 @@ export function AdminDashboard({
 
                     {expanded && (
                       <div className="mt-4 space-y-3 border-t border-[#C5A059]/20 pt-4 text-xs">
+                        {leadRequests.length > 0 && (
+                          <div className="space-y-2.5">
+                            <p className="font-label text-[9px] text-[#D4AF37]">
+                              Quote &amp; Tailored Offer Requests (
+                              {leadRequests.length})
+                            </p>
+                            {leadRequests.map((req) => (
+                              <div
+                                key={req.id}
+                                className="rounded-lg border border-[#D4AF37]/45 bg-[#0A192F]/90 p-3.5"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded border border-[#D4AF37]/50 bg-[#0A1628] px-2 py-0.5 font-label text-[9px] text-[#E6C888]">
+                                      {req.requestType === "TAILORED_OFFER"
+                                        ? "Tailored Offer Request"
+                                        : "Formal Quote Request"}
+                                    </span>
+                                    <span className="font-mono text-[11px] text-[#C5A059]">
+                                      QR-{req.id.slice(0, 8).toUpperCase()}
+                                    </span>
+                                    {req.offer && (
+                                      <span className="text-[#E6C888]">
+                                        Offer: {req.offer.referenceCode}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[11px] text-[#F5EDD8]/55">
+                                    {new Date(req.createdAt).toLocaleString(
+                                      "en-GB"
+                                    )}
+                                  </span>
+                                </div>
+
+                                <p className="mt-2 whitespace-pre-wrap text-[#F5EDD8]/90">
+                                  {req.preferredTerms}
+                                </p>
+
+                                {(req.targetQuantityKg ||
+                                  req.targetPricing ||
+                                  req.deliveryTimeline) && (
+                                  <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] text-[#F5EDD8]/75">
+                                    {req.targetQuantityKg && (
+                                      <span>
+                                        <strong className="text-[#C5A059]">
+                                          Target Qty:
+                                        </strong>{" "}
+                                        {req.targetQuantityKg} kg
+                                      </span>
+                                    )}
+                                    {req.targetPricing && (
+                                      <span>
+                                        <strong className="text-[#C5A059]">
+                                          Target Price:
+                                        </strong>{" "}
+                                        {req.targetPricing}
+                                      </span>
+                                    )}
+                                    {req.deliveryTimeline && (
+                                      <span>
+                                        <strong className="text-[#C5A059]">
+                                          Timeline:
+                                        </strong>{" "}
+                                        {req.deliveryTimeline}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                           <DetailPair
                             label="Purity Expectation"

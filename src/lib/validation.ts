@@ -191,3 +191,35 @@ export const offerFormSchema = z
   });
 
 export type OfferFormInput = z.infer<typeof offerFormSchema>;
+
+export const quoteRequestSchema = z.object({
+  leadId: z.string().min(4, "Missing lead reference").max(80),
+  offerId: z.string().max(80).optional().nullable(),
+  requestType: z.enum(["QUOTE", "TAILORED_OFFER"]),
+  preferredTerms: z
+    .string()
+    .transform((v) => sanitizeText(v, 2000))
+    .refine((v) => v.length >= 5, {
+      message: "Please enter at least a brief description of your preferences (5+ characters).",
+    }),
+  targetQuantityKg: z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .optional()
+    .transform((val) => {
+      if (val === null || val === undefined || val === "") return null;
+      const num = typeof val === "number" ? val : Number(val);
+      return Number.isFinite(num) && num > 0 ? num : NaN;
+    })
+    .refine(
+      (val) =>
+        val === null ||
+        (typeof val === "number" && !Number.isNaN(val) && val <= 100000),
+      {
+        message: "Target quantity must be a positive number up to 100,000 kg.",
+      }
+    ),
+  targetPricing: z.string().max(200).optional().nullable(),
+  deliveryTimeline: z.string().max(150).optional().nullable(),
+});
+
+export type QuoteRequestInput = z.infer<typeof quoteRequestSchema>;

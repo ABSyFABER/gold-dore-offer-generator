@@ -92,6 +92,32 @@ export interface MatchScoreWritePayload {
   isMatch: boolean;
 }
 
+export interface QuoteRequestWritePayload {
+  leadId: string;
+  offerId: string | null;
+  requestType: "QUOTE" | "TAILORED_OFFER";
+  preferredTerms: string;
+  targetQuantityKg: number | null;
+  targetPricing: string | null;
+  deliveryTimeline: string | null;
+}
+
+export interface AdminQuoteRequestRecord {
+  id: string;
+  requestType: "QUOTE" | "TAILORED_OFFER";
+  preferredTerms: string;
+  targetQuantityKg: number | null;
+  targetPricing: string | null;
+  deliveryTimeline: string | null;
+  status: string;
+  createdAt: string;
+  offer: {
+    id: string;
+    referenceCode: string;
+    title: string;
+  } | null;
+}
+
 export interface AdminLeadRecord {
   id: string;
   buyerName: string;
@@ -135,6 +161,7 @@ export interface AdminLeadRecord {
       originCountry: string;
     };
   }>;
+  quoteRequests: AdminQuoteRequestRecord[];
 }
 
 export async function listActiveRefineries(): Promise<
@@ -370,8 +397,52 @@ export async function deleteOffer(id: string): Promise<void> {
     db
       .prepare('UPDATE "Lead" SET bestOfferId = NULL WHERE bestOfferId = ?')
       .bind(id),
+    db
+      .prepare('UPDATE "QuoteRequest" SET offerId = NULL WHERE offerId = ?')
+      .bind(id),
     db.prepare('DELETE FROM "Offer" WHERE id = ?').bind(id),
   ]);
+}
+
+export async function getLeadSummaryById(
+  leadId: string
+): Promise<{ id: string; buyerName: string; buyerCompany: string } | null> {
+  const db = getDb();
+  const row = await db
+    .prepare('SELECT id, buyerName, buyerCompany FROM "Lead" WHERE id = ?')
+    .bind(leadId)
+    .first<{ id: string; buyerName: string; buyerCompany: string }>();
+  return row ?? null;
+}
+
+export async function createQuoteRequest(
+  payload: QuoteRequestWritePayload
+): Promise<{ id: string; createdAt: string }> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO "QuoteRequest" (
+        id, leadId, offerId, requestType, preferredTerms,
+        targetQuantityKg, targetPricing, deliveryTimeline, status, createdAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NEW', ?)`
+    )
+    .bind(
+      id,
+      payload.leadId,
+      payload.offerId,
+      payload.requestType,
+      payload.preferredTerms,
+      payload.targetQuantityKg,
+      payload.targetPricing,
+      payload.deliveryTimeline,
+      now
+    )
+    .run();
+
+  return { id, createdAt: now };
 }
 
 export async function createLeadWithScores(
@@ -484,7 +555,7 @@ export async function getLeadForPdf(
 export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
   const db = getDb();
 
-  const [leadsRes, scoresRes] = await Promise.all([
+  const [leadsRes, scoresRes, quoteReqRes] = await Promise.all([
     db
       .prepare(
         `SELECT l.*,
@@ -501,6 +572,15 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
          FROM "MatchScore" ms
          INNER JOIN "Offer" o ON o.id = ms.offerId
          ORDER BY ms.score DESC`
+      )
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT qr.*,
+          o.id AS qo_id, o.referenceCode AS qo_ref, o.title AS qo_title
+         FROM "QuoteRequest" qr
+         LEFT JOIN "Offer" o ON o.id = qr.offerId
+         ORDER BY qr.createdAt DESC`
       )
       .all<Record<string, unknown>>(),
   ]);
@@ -526,6 +606,34 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
       },
     });
     scoresByLead.set(lid, list);
+  }
+
+  const quoteReqsByLead = new Map<string, AdminQuoteRequestRecord[]>();
+  for (const qr of quoteReqRes.results) {
+    const lid = String(qr.leadId);
+    const list = quoteReqsByLead.get(lid) ?? [];
+    list.push({
+      id: String(qr.id),
+      requestType:
+        qr.requestType === "TAILORED_OFFER" ? "TAILORED_OFFER" : "QUOTE",
+      preferredTerms: String(qr.preferredTerms),
+      targetQuantityKg:
+        qr.targetQuantityKg !== null && qr.targetQuantityKg !== undefined
+          ? Number(qr.targetQuantityKg)
+          : null,
+      targetPricing: qr.targetPricing ? String(qr.targetPricing) : null,
+      deliveryTimeline: qr.deliveryTimeline ? String(qr.deliveryTimeline) : null,
+      status: String(qr.status ?? "NEW"),
+      createdAt: String(qr.createdAt),
+      offer: qr.qo_id
+        ? {
+            id: String(qr.qo_id),
+            referenceCode: String(qr.qo_ref),
+            title: String(qr.qo_title),
+          }
+        : null,
+    });
+    quoteReqsByLead.set(lid, list);
   }
 
   return leadsRes.results.map((l) => ({
@@ -561,5 +669,6 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
         }
       : null,
     matchScores: scoresByLead.get(String(l.id)) ?? [],
+    quoteRequests: quoteReqsByLead.get(String(l.id)) ?? [],
   }));
 }

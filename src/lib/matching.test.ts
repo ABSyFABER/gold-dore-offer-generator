@@ -7,7 +7,11 @@ import {
 } from "./matching";
 import { toPublicOffer, type AdminOfferDTO } from "./offers";
 import { generateOfferPdf } from "./pdf";
-import { buyerSubmissionSchema, sanitizeText } from "./validation";
+import {
+  buyerSubmissionSchema,
+  quoteRequestSchema,
+  sanitizeText,
+} from "./validation";
 
 function makeOffer(overrides: Partial<MatchableOffer> = {}): MatchableOffer {
   return {
@@ -503,5 +507,38 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(fallbackStandard.reasons.join(" ")).toContain(
       "custom financier procedures available upon request"
     );
+  });
+
+  it("validates tailored offer requests and formal quote requests cleanly", () => {
+    const validTailored = quoteRequestSchema.safeParse({
+      leadId: "lead-12345",
+      requestType: "TAILORED_OFFER",
+      preferredTerms: "<b>Open to Ghana or Uganda</b>, 100kg monthly, custom financier terms",
+      targetQuantityKg: "100",
+      targetPricing: "LBMA minus 6%",
+      deliveryTimeline: "Immediate trial",
+    });
+    expect(validTailored.success).toBe(true);
+    if (validTailored.success) {
+      expect(validTailored.data.preferredTerms).toBe(
+        "Open to Ghana or Uganda, 100kg monthly, custom financier terms"
+      );
+      expect(validTailored.data.targetQuantityKg).toBe(100);
+    }
+
+    const validQuote = quoteRequestSchema.safeParse({
+      leadId: "lead-12345",
+      offerId: "offer-999",
+      requestType: "QUOTE",
+      preferredTerms: "Requesting formal quote for 50 kg trial lot at Emirates Gold.",
+    });
+    expect(validQuote.success).toBe(true);
+
+    const tooShort = quoteRequestSchema.safeParse({
+      leadId: "lead-12345",
+      requestType: "TAILORED_OFFER",
+      preferredTerms: "hi",
+    });
+    expect(tooShort.success).toBe(false);
   });
 });

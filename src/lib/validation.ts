@@ -132,62 +132,104 @@ export const buyerSubmissionSchema = z
 
 export type BuyerSubmissionInput = z.infer<typeof buyerSubmissionSchema>;
 
+const optionalNonNegativeNumber = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .optional()
+  .transform((val) => {
+    if (val === null || val === undefined || val === "") return 0;
+    const num = typeof val === "number" ? val : Number(val);
+    return Number.isFinite(num) && num >= 0 ? num : NaN;
+  })
+  .refine((val) => typeof val === "number" && !Number.isNaN(val) && val <= 1000000, {
+    message: "Quantity must be a valid non-negative number.",
+  });
+
 export const offerFormSchema = z
   .object({
     referenceCode: z
       .string()
-      .min(3, "Reference code is required")
       .max(50)
-      .regex(/^[A-Za-z0-9_-]+$/, "Reference code may only contain letters, numbers, hyphens, and underscores"),
-    title: z.string().min(3, "Internal title is required").max(180),
-    publicationDate: z.string().min(4, "Publication date is required"),
-    validityText: z.string().min(2, "Validity period is required").max(120),
-    originCountry: z.enum(ORIGIN_COUNTRIES),
-    destinations: z.array(z.enum(DESTINATIONS)).min(1, "Select at least one destination"),
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 50))
+      .refine((v) => v === "" || /^[A-Za-z0-9_-]{3,50}$/.test(v), {
+        message:
+          "Reference code must be 3–50 characters (letters, numbers, hyphens, and underscores only).",
+      }),
+    title: z.string().max(180).optional().nullable().default(""),
+    publicationDate: z.string().max(40).optional().nullable().default(""),
+    validityText: z.string().max(120).optional().nullable().default(""),
+    originCountry: z
+      .union([z.enum(ORIGIN_COUNTRIES), z.literal(""), z.null()])
+      .optional()
+      .transform((v) => v ?? ""),
+    destinations: z.array(z.enum(DESTINATIONS)).optional().default([]),
     customDestination: z.string().max(120).optional().nullable(),
-    incoterms: z.array(z.enum(INCOTERM_CODES as [string, ...string[]])).min(1, "Select at least one incoterm"),
+    incoterms: z
+      .array(z.enum(INCOTERM_CODES as [string, ...string[]]))
+      .optional()
+      .default([]),
     fcaRefineries: z.array(z.string().max(120)).optional().default([]),
-    cifProcedures: z.array(z.enum(CIF_CODES as [string, ...string[]])).optional().default([]),
+    cifProcedures: z
+      .array(z.enum(CIF_CODES as [string, ...string[]]))
+      .optional()
+      .default([]),
     fobExwPaymentTerms: z.string().max(300).optional().nullable(),
-    quantityMinKg: z.coerce.number().positive("Minimum quantity must be positive"),
-    quantityMaxKg: z.coerce.number().positive("Maximum quantity must be positive"),
-    purityRange: z.string().min(2, "Fineness / purity range is required").max(80),
-    pricingBasis: z.string().min(2, "Pricing basis is required").max(160),
-    showPriceToBuyer: z.boolean().default(false),
+    quantityMinKg: optionalNonNegativeNumber,
+    quantityMaxKg: optionalNonNegativeNumber,
+    purityRange: z.string().max(80).optional().nullable().default(""),
+    pricingBasis: z.string().max(160).optional().nullable().default(""),
+    showPriceToBuyer: z.boolean().optional().default(false),
 
-    sellerName: z.string().min(2, "Seller identity / entity name is required (kept confidential)").max(180),
-    sellerContactName: z.string().max(120).optional().nullable(),
-    sellerPhone: z.string().max(60).optional().nullable(),
+    // The 5 mandatory fields:
+    sellerName: z
+      .string()
+      .transform((v) => sanitizeText(v, 180))
+      .refine((v) => v.length >= 2, {
+        message: "Seller Entity / Company Name is required.",
+      }),
+    sellerContactName: z
+      .string()
+      .transform((v) => sanitizeText(v, 120))
+      .refine((v) => v.length >= 2, {
+        message: "Seller Contact Person is required.",
+      }),
+    sellerPhone: z
+      .string()
+      .transform((v) => sanitizeText(v, 60))
+      .refine((v) => v.length >= 4, {
+        message: "Seller Phone / WhatsApp is required.",
+      }),
     sellerEmail: z.string().max(160).optional().nullable(),
     sellerAddress: z.string().max(300).optional().nullable(),
-    sellerNotes: z.string().max(1000).optional().nullable(),
-    publishSellerName: z.boolean().default(false),
+    sellerNotes: z
+      .string()
+      .transform((v) => sanitizeText(v, 1000))
+      .refine((v) => v.length >= 3, {
+        message: "Internal Taskforce Link is required.",
+      }),
+    publishSellerName: z.boolean().optional().default(false),
 
-    description: z.string().min(10, "Offer description is required").max(4000),
-    termsAndConditions: z.string().min(10, "Terms and procedures text is required").max(5000),
+    description: z.string().max(4000).optional().nullable().default(""),
+    termsAndConditions: z
+      .string()
+      .transform((v) => sanitizeText(v, 5000))
+      .refine((v) => v.length >= 5, {
+        message: "Commercial Terms & Transaction Procedures is required.",
+      }),
     documentation: z.array(z.string().max(120)).optional().default([]),
-    status: z.enum(OFFER_STATUSES).default("DRAFT"),
+    status: z.enum(OFFER_STATUSES).optional().default("DRAFT"),
   })
   .superRefine((data, ctx) => {
-    if (data.quantityMaxKg < data.quantityMinKg) {
+    if (
+      data.quantityMinKg > 0 &&
+      data.quantityMaxKg > 0 &&
+      data.quantityMaxKg < data.quantityMinKg
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["quantityMaxKg"],
         message: "Maximum quantity must be greater than or equal to minimum quantity.",
-      });
-    }
-    if (data.incoterms.includes("FCA") && data.fcaRefineries.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["fcaRefineries"],
-        message: "Specify at least one accepted refinery when FCA is enabled.",
-      });
-    }
-    if (data.incoterms.includes("CIF") && data.cifProcedures.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["cifProcedures"],
-        message: "Select at least one CIF procedure when CIF is enabled.",
       });
     }
   });

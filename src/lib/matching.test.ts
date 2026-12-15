@@ -5,10 +5,12 @@ import {
   type BuyerRequirement,
   type MatchableOffer,
 } from "./matching";
+import { DOCUMENTATION_OPTIONS } from "./constants";
 import { toPublicOffer, type AdminOfferDTO } from "./offers";
 import { generateOfferPdf } from "./pdf";
 import {
   buyerSubmissionSchema,
+  offerFormSchema,
   quoteRequestSchema,
   sanitizeText,
 } from "./validation";
@@ -649,5 +651,46 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     );
     expect(wrongOriginFob.score).toBe(55);
     expect(wrongOriginFob.isMatch).toBe(false);
+  });
+
+  it("enforces only the 5 mandatory admin offer fields and includes C17 Transit Declaration (T1) & Ownership Certificate", () => {
+    expect(DOCUMENTATION_OPTIONS).toContain("C17 Transit Declaration (T1)");
+    expect(DOCUMENTATION_OPTIONS).toContain("Ownership Certificate");
+
+    const minimalOffer = {
+      sellerName: "Ashanti Exports Ltd",
+      sellerContactName: "Kwame Mensah",
+      sellerPhone: "+233 55 123 4567",
+      sellerNotes: "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/101",
+      termsAndConditions: "Standard assay and settlement at licensed refinery.",
+    };
+
+    const minimalValid = offerFormSchema.safeParse(minimalOffer);
+    expect(minimalValid.success).toBe(true);
+
+    // EXW / FCA offer with empty destinations succeeds cleanly
+    const exwFcaNoDest = offerFormSchema.safeParse({
+      ...minimalOffer,
+      originCountry: "Ghana",
+      incoterms: ["EXW", "FCA"],
+      destinations: [],
+      documentation: ["C17 Transit Declaration (T1)", "Ownership Certificate"],
+    });
+    expect(exwFcaNoDest.success).toBe(true);
+
+    // Omitting any of the 5 mandatory fields fails
+    for (const key of [
+      "sellerName",
+      "sellerContactName",
+      "sellerPhone",
+      "sellerNotes",
+      "termsAndConditions",
+    ] as const) {
+      const missing = offerFormSchema.safeParse({
+        ...minimalOffer,
+        [key]: "",
+      });
+      expect(missing.success).toBe(false);
+    }
   });
 });

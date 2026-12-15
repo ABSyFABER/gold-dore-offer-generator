@@ -442,6 +442,8 @@ export function scoreOffer(
     typeof qty === "number" &&
     Number.isFinite(qty) &&
     qty > 0 &&
+    offer.quantityMinKg > 0 &&
+    offer.quantityMaxKg > 0 &&
     qty >= offer.quantityMinKg &&
     qty <= offer.quantityMaxKg;
 

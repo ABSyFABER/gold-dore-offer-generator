@@ -52,7 +52,13 @@ export async function POST(request: NextRequest) {
     }
 
     const d = parsed.data;
-    const referenceCode = sanitizeText(d.referenceCode, 50).toUpperCase();
+    const rawRef = sanitizeText(d.referenceCode, 50).toUpperCase();
+    const referenceCode =
+      rawRef ||
+      `GPT-OFFER-${new Date().getFullYear()}-${crypto
+        .randomUUID()
+        .slice(0, 6)
+        .toUpperCase()}`;
 
     const existing = await getOfferByReferenceCode(referenceCode);
     if (existing) {
@@ -62,16 +68,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const destinationIrrelevant =
+      d.incoterms.length > 0 &&
+      d.incoterms.every((t) => t === "EXW" || t === "FCA");
+    const resolvedDestinations = destinationIrrelevant ? [] : d.destinations;
+
+    const rawPubDate = d.publicationDate?.trim();
+    const parsedPubDate = rawPubDate ? new Date(rawPubDate) : new Date();
+    const publicationDateIso = Number.isNaN(parsedPubDate.getTime())
+      ? new Date().toISOString()
+      : parsedPubDate.toISOString();
+
+    const resolvedTitle =
+      sanitizeText(d.title, 180) ||
+      `${d.originCountry || "Gold Doré"} Supply — ${referenceCode}`;
+
     const created = await createOffer({
       referenceCode,
-      title: sanitizeText(d.title, 180),
-      publicationDate: new Date(d.publicationDate).toISOString(),
-      validityText: sanitizeText(d.validityText, 120),
+      title: resolvedTitle,
+      publicationDate: publicationDateIso,
+      validityText: sanitizeText(d.validityText, 120) || "Subject to confirmation",
       originCountry: d.originCountry,
-      destinations: d.destinations,
-      customDestination: d.destinations.includes("Other")
-        ? sanitizeOptionalText(d.customDestination, 120)
-        : null,
+      destinations: resolvedDestinations,
+      customDestination:
+        !destinationIrrelevant && resolvedDestinations.includes("Other")
+          ? sanitizeOptionalText(d.customDestination, 120)
+          : null,
       incoterms: d.incoterms,
       fcaRefineries: d.incoterms.includes("FCA")
         ? sanitizeStringArray(d.fcaRefineries)

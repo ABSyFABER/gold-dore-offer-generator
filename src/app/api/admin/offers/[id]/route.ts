@@ -75,7 +75,8 @@ export async function PATCH(
     }
 
     const d = parsed.data;
-    const referenceCode = sanitizeText(d.referenceCode, 50).toUpperCase();
+    const referenceCode =
+      sanitizeText(d.referenceCode, 50).toUpperCase() || existing.referenceCode;
 
     if (referenceCode !== existing.referenceCode) {
       const duplicate = await getOfferByReferenceCode(referenceCode);
@@ -87,16 +88,34 @@ export async function PATCH(
       }
     }
 
+    const destinationIrrelevant =
+      d.incoterms.length > 0 &&
+      d.incoterms.every((t) => t === "EXW" || t === "FCA");
+    const resolvedDestinations = destinationIrrelevant ? [] : d.destinations;
+
+    const rawPubDate = d.publicationDate?.trim();
+    const parsedPubDate = rawPubDate
+      ? new Date(rawPubDate)
+      : new Date(existing.publicationDate);
+    const publicationDateIso = Number.isNaN(parsedPubDate.getTime())
+      ? new Date().toISOString()
+      : parsedPubDate.toISOString();
+
+    const resolvedTitle =
+      sanitizeText(d.title, 180) ||
+      `${d.originCountry || "Gold Doré"} Supply — ${referenceCode}`;
+
     const updated = await updateOffer(id, {
       referenceCode,
-      title: sanitizeText(d.title, 180),
-      publicationDate: new Date(d.publicationDate).toISOString(),
-      validityText: sanitizeText(d.validityText, 120),
+      title: resolvedTitle,
+      publicationDate: publicationDateIso,
+      validityText: sanitizeText(d.validityText, 120) || "Subject to confirmation",
       originCountry: d.originCountry,
-      destinations: d.destinations,
-      customDestination: d.destinations.includes("Other")
-        ? sanitizeOptionalText(d.customDestination, 120)
-        : null,
+      destinations: resolvedDestinations,
+      customDestination:
+        !destinationIrrelevant && resolvedDestinations.includes("Other")
+          ? sanitizeOptionalText(d.customDestination, 120)
+          : null,
       incoterms: d.incoterms,
       fcaRefineries: d.incoterms.includes("FCA")
         ? sanitizeStringArray(d.fcaRefineries)

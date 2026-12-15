@@ -46,16 +46,16 @@ export function OfferFormModal({
     offer?.validityText ?? "14 days from date of issue"
   );
   const [originCountry, setOriginCountry] = useState<string>(
-    offer?.originCountry ?? ORIGIN_COUNTRIES[0]
+    offer?.originCountry ?? ""
   );
   const [destinations, setDestinations] = useState<string[]>(
-    offer?.destinations ?? ["UAE"]
+    offer?.destinations ?? []
   );
   const [customDestination, setCustomDestination] = useState(
     offer?.customDestination ?? ""
   );
   const [incoterms, setIncoterms] = useState<string[]>(
-    offer?.incoterms ?? ["FCA"]
+    offer?.incoterms ?? []
   );
   const [fcaRefineries, setFcaRefineries] = useState<string[]>(
     offer?.fcaRefineries ?? []
@@ -68,17 +68,13 @@ export function OfferFormModal({
     offer?.fobExwPaymentTerms ?? ""
   );
   const [quantityMinKg, setQuantityMinKg] = useState(
-    String(offer?.quantityMinKg ?? 25)
+    offer && offer.quantityMinKg > 0 ? String(offer.quantityMinKg) : ""
   );
   const [quantityMaxKg, setQuantityMaxKg] = useState(
-    String(offer?.quantityMaxKg ?? 250)
+    offer && offer.quantityMaxKg > 0 ? String(offer.quantityMaxKg) : ""
   );
-  const [purityRange, setPurityRange] = useState(
-    offer?.purityRange ?? "93–96%"
-  );
-  const [pricingBasis, setPricingBasis] = useState(
-    offer?.pricingBasis ?? "LBMA minus 6% Net"
-  );
+  const [purityRange, setPurityRange] = useState(offer?.purityRange ?? "");
+  const [pricingBasis, setPricingBasis] = useState(offer?.pricingBasis ?? "");
   const [showPriceToBuyer, setShowPriceToBuyer] = useState(
     offer?.showPriceToBuyer ?? false
   );
@@ -101,17 +97,17 @@ export function OfferFormModal({
     offer?.termsAndConditions ?? ""
   );
   const [documentation, setDocumentation] = useState<string[]>(
-    offer?.documentation ?? [
-      "Certificate of Origin",
-      "Export Permit / Ministry Clearance",
-      "Independent Assay Report",
-    ]
+    offer?.documentation ?? []
   );
   const [customDocInput, setCustomDocInput] = useState("");
   const [status, setStatus] = useState<string>(offer?.status ?? "DRAFT");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const destinationIrrelevant =
+    incoterms.length > 0 &&
+    incoterms.every((t) => t === "EXW" || t === "FCA");
 
   const toggleInList = (
     list: string[],
@@ -147,16 +143,18 @@ export function OfferFormModal({
     setSaving(true);
 
     try {
+      const effectiveDestinations = destinationIrrelevant ? [] : destinations;
       const payload = {
         referenceCode: referenceCode.trim(),
         title: title.trim(),
         publicationDate,
         validityText: validityText.trim(),
         originCountry,
-        destinations,
-        customDestination: destinations.includes("Other")
-          ? customDestination.trim() || null
-          : null,
+        destinations: effectiveDestinations,
+        customDestination:
+          !destinationIrrelevant && effectiveDestinations.includes("Other")
+            ? customDestination.trim() || null
+            : null,
         incoterms,
         fcaRefineries: incoterms.includes("FCA") ? fcaRefineries : [],
         cifProcedures: incoterms.includes("CIF") ? cifProcedures : [],
@@ -164,17 +162,17 @@ export function OfferFormModal({
           incoterms.includes("FOB") || incoterms.includes("EXW")
             ? fobExwPaymentTerms.trim() || null
             : null,
-        quantityMinKg: Number(quantityMinKg),
-        quantityMaxKg: Number(quantityMaxKg),
+        quantityMinKg: quantityMinKg.trim() === "" ? 0 : Number(quantityMinKg),
+        quantityMaxKg: quantityMaxKg.trim() === "" ? 0 : Number(quantityMaxKg),
         purityRange: purityRange.trim(),
         pricingBasis: pricingBasis.trim(),
         showPriceToBuyer,
         sellerName: sellerName.trim(),
-        sellerContactName: sellerContactName.trim() || null,
-        sellerPhone: sellerPhone.trim() || null,
+        sellerContactName: sellerContactName.trim(),
+        sellerPhone: sellerPhone.trim(),
         sellerEmail: sellerEmail.trim() || null,
         sellerAddress: sellerAddress.trim() || null,
-        sellerNotes: sellerNotes.trim() || null,
+        sellerNotes: sellerNotes.trim(),
         publishSellerName,
         description: description.trim(),
         termsAndConditions: termsAndConditions.trim(),
@@ -254,25 +252,23 @@ export function OfferFormModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="lg:col-span-2">
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Internal Offer Title *
+                Internal Offer Title
               </label>
               <input
                 type="text"
-                required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Ghana Ashanti Doré — FCA Dubai"
+                placeholder="e.g., Ghana Ashanti Doré — FCA Dubai (auto-filled if empty)"
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Reference Code *
+                Reference Code
               </label>
               <input
                 type="text"
-                required
                 value={referenceCode}
                 onChange={(e) => setReferenceCode(e.target.value)}
                 placeholder="GPT-OFFER-2026-006"
@@ -282,7 +278,7 @@ export function OfferFormModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Status *
+                Status
               </label>
               <select
                 value={status}
@@ -301,11 +297,10 @@ export function OfferFormModal({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Publication Date *
+                Publication Date
               </label>
               <input
                 type="date"
-                required
                 value={publicationDate}
                 onChange={(e) => setPublicationDate(e.target.value)}
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
@@ -313,13 +308,14 @@ export function OfferFormModal({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Origin Country *
+                Origin Country
               </label>
               <select
                 value={originCountry}
                 onChange={(e) => setOriginCountry(e.target.value)}
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               >
+                <option value="">-- Optional --</option>
                 {ORIGIN_COUNTRIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -329,11 +325,10 @@ export function OfferFormModal({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Validity Period *
+                Validity Period
               </label>
               <input
                 type="text"
-                required
                 value={validityText}
                 onChange={(e) => setValidityText(e.target.value)}
                 placeholder="14 days from date of issue"
@@ -342,48 +337,11 @@ export function OfferFormModal({
             </div>
           </div>
 
-          {/* Destinations Multi-Select */}
-          <div className="rounded-xl border border-[#C5A059]/25 bg-[#081326]/70 p-4">
-            <label className="font-label mb-3 block text-[10px] text-[#C5A059]">
-              Approved Destination(s) *
-            </label>
-            <div className="flex flex-wrap gap-2.5">
-              {DESTINATIONS.map((dest) => {
-                const checked = destinations.includes(dest);
-                return (
-                  <button
-                    key={dest}
-                    type="button"
-                    onClick={() => toggleInList(destinations, setDestinations, dest)}
-                    className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
-                      checked
-                        ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
-                        : "border-[#C5A059]/30 bg-[#0A1628] text-[#F5EDD8]/70 hover:border-[#C5A059]/60"
-                    }`}
-                  >
-                    {dest}
-                  </button>
-                );
-              })}
-            </div>
-            {destinations.includes("Other") && (
-              <div className="mt-3">
-                <input
-                  type="text"
-                  value={customDestination}
-                  onChange={(e) => setCustomDestination(e.target.value)}
-                  placeholder="Specify other supported destinations (e.g., Switzerland, Turkey, India)"
-                  className="faber-input w-full px-3.5 py-2 text-xs"
-                />
-              </div>
-            )}
-          </div>
-
           {/* Supported Incoterms & Conditional Sections */}
           <div className="rounded-xl border border-[#C5A059]/25 bg-[#081326]/70 p-4 space-y-5">
             <div>
               <label className="font-label mb-3 block text-[10px] text-[#C5A059]">
-                Supported Incoterms *
+                Supported Incoterms
               </label>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {INCOTERMS.map((term) => {
@@ -417,7 +375,7 @@ export function OfferFormModal({
             {incoterms.includes("FCA") && (
               <div className="border-t border-[#C5A059]/20 pt-4">
                 <label className="font-label mb-2 block text-[10px] text-[#E6C888]">
-                  FCA Accepted Refineries *
+                  FCA Accepted Refineries
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {refineries.map((ref) => {
@@ -488,7 +446,7 @@ export function OfferFormModal({
             {incoterms.includes("CIF") && (
               <div className="border-t border-[#C5A059]/20 pt-4">
                 <label className="font-label mb-2.5 block text-[10px] text-[#E6C888]">
-                  CIF Procedures Accepted *
+                  CIF Procedures Accepted
                 </label>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {CIF_PROCEDURES.map((proc) => {
@@ -542,43 +500,90 @@ export function OfferFormModal({
             )}
           </div>
 
+          {/* Destinations Multi-Select (hidden when only EXW / FCA are selected) */}
+          {destinationIrrelevant ? (
+            <div className="rounded-xl border border-[#C5A059]/20 bg-[#081326]/55 px-4 py-3 text-xs text-[#F5EDD8]/65">
+              <span className="font-label text-[10px] text-[#C5A059]">
+                Approved Destination(s):
+              </span>{" "}
+              Not applicable when only EXW or FCA are selected.
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[#C5A059]/25 bg-[#081326]/70 p-4">
+              <label className="font-label mb-3 block text-[10px] text-[#C5A059]">
+                Approved Destination(s)
+              </label>
+              <div className="flex flex-wrap gap-2.5">
+                {DESTINATIONS.map((dest) => {
+                  const checked = destinations.includes(dest);
+                  return (
+                    <button
+                      key={dest}
+                      type="button"
+                      onClick={() =>
+                        toggleInList(destinations, setDestinations, dest)
+                      }
+                      className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+                        checked
+                          ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
+                          : "border-[#C5A059]/30 bg-[#0A1628] text-[#F5EDD8]/70 hover:border-[#C5A059]/60"
+                      }`}
+                    >
+                      {dest}
+                    </button>
+                  );
+                })}
+              </div>
+              {destinations.includes("Other") && (
+                <div className="mt-3">
+                  <input
+                    type="text"
+                    value={customDestination}
+                    onChange={(e) => setCustomDestination(e.target.value)}
+                    placeholder="Specify other supported destinations (e.g., Switzerland, Turkey, India)"
+                    className="faber-input w-full px-3.5 py-2 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Quantity, Purity, Pricing */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Min Quantity (kg) *
+                Min Quantity (kg)
               </label>
               <input
                 type="number"
-                required
-                min="1"
+                min="0"
                 step="any"
                 value={quantityMinKg}
                 onChange={(e) => setQuantityMinKg(e.target.value)}
+                placeholder="Optional"
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Max Quantity (kg) *
+                Max Quantity (kg)
               </label>
               <input
                 type="number"
-                required
-                min="1"
+                min="0"
                 step="any"
                 value={quantityMaxKg}
                 onChange={(e) => setQuantityMaxKg(e.target.value)}
+                placeholder="Optional"
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Fineness / Purity Range *
+                Fineness / Purity Range
               </label>
               <input
                 type="text"
-                required
                 value={purityRange}
                 onChange={(e) => setPurityRange(e.target.value)}
                 placeholder="e.g., 92–96%"
@@ -587,11 +592,10 @@ export function OfferFormModal({
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Pricing Basis *
+                Pricing Basis
               </label>
               <input
                 type="text"
-                required
                 value={pricingBasis}
                 onChange={(e) => setPricingBasis(e.target.value)}
                 placeholder="LBMA minus 6% or On request"
@@ -642,10 +646,11 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Seller Contact Person
+                  Seller Contact Person *
                 </label>
                 <input
                   type="text"
+                  required
                   value={sellerContactName}
                   onChange={(e) => setSellerContactName(e.target.value)}
                   placeholder="Direct mandate or director"
@@ -654,10 +659,11 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Seller Phone / WhatsApp
+                  Seller Phone / WhatsApp *
                 </label>
                 <input
                   type="text"
+                  required
                   value={sellerPhone}
                   onChange={(e) => setSellerPhone(e.target.value)}
                   placeholder="+233 ..."
@@ -690,13 +696,14 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Internal Taskforce Notes
+                  Internal Taskforce Link *
                 </label>
                 <input
                   type="text"
+                  required
                   value={sellerNotes}
                   onChange={(e) => setSellerNotes(e.target.value)}
-                  placeholder="WhatsApp Taskforce post ref, license #, KYC notes..."
+                  placeholder="WhatsApp Taskforce post link or channel reference..."
                   className="faber-input w-full px-3.5 py-2 text-sm"
                 />
               </div>
@@ -718,11 +725,10 @@ export function OfferFormModal({
           <div className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Consignment Overview / Description *
+                Consignment Overview / Description
               </label>
               <textarea
                 rows={3}
-                required
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe origin licensing, bar specifications, logistics cadence..."

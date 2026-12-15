@@ -450,19 +450,33 @@ export async function generateOfferPdf(
   }
 
   // ---------------- SECTION 1: OFFER SUMMARY GRID ----------------
-  drawSectionHeading("1. Offer Summary & Commercial Specification");
+  let sectionNum = 1;
+  drawSectionHeading(`${sectionNum++}. Offer Summary & Commercial Specification`);
 
-  const destinationsFormatted = offer.destinations
-    .map((d) =>
-      d === "Other" && offer.customDestination
-        ? `Other (${offer.customDestination})`
-        : d
-    )
-    .join(", ");
+  const destinationsFormatted =
+    offer.destinations.length > 0
+      ? offer.destinations
+          .map((d) =>
+            d === "Other" && offer.customDestination
+              ? `Other (${offer.customDestination})`
+              : d
+          )
+          .join(", ")
+      : "N/A (Origin / Local Settlement)";
 
-  const incotermsFormatted = offer.incoterms
-    .map((code) => getIncotermLabel(code))
-    .join(" | ");
+  const incotermsFormatted =
+    offer.incoterms.length > 0
+      ? offer.incoterms.map((code) => getIncotermLabel(code)).join(" | ")
+      : "Confirmed upon consultation";
+
+  const quantityFormatted =
+    offer.quantityMinKg > 0 && offer.quantityMaxKg > 0
+      ? `${offer.quantityMinKg.toLocaleString("en-US")} kg - ${offer.quantityMaxKg.toLocaleString("en-US")} kg`
+      : offer.quantityMinKg > 0
+        ? `Min ${offer.quantityMinKg.toLocaleString("en-US")} kg`
+        : offer.quantityMaxKg > 0
+          ? `Up to ${offer.quantityMaxKg.toLocaleString("en-US")} kg`
+          : "On request";
 
   const procedureParts: string[] = [];
   if (offer.fcaRefineries.length > 0) {
@@ -484,13 +498,13 @@ export async function generateOfferPdf(
       : "Standard verified assay & settlement protocol. Custom financier procedures are available upon request.";
 
   const summaryRows: Array<{ label: string; value: string; fullWidth?: boolean }> = [
-    { label: "Origin Country", value: offer.originCountry },
-    { label: "Approved Destinations", value: destinationsFormatted },
     {
-      label: "Quantity Range",
-      value: `${offer.quantityMinKg.toLocaleString("en-US")} kg - ${offer.quantityMaxKg.toLocaleString("en-US")} kg`,
+      label: "Origin Country",
+      value: offer.originCountry || "Disclosed upon consultation",
     },
-    { label: "Fineness / Purity", value: offer.purityRange },
+    { label: "Approved Destinations", value: destinationsFormatted },
+    { label: "Quantity Range", value: quantityFormatted },
+    { label: "Fineness / Purity", value: offer.purityRange || "Upon assay" },
     {
       label: "Pricing Basis",
       value:
@@ -498,7 +512,10 @@ export async function generateOfferPdf(
           ? offer.pricingBasis
           : "Confidential - disclosed upon consultation",
     },
-    { label: "Offer Validity", value: offer.validityText },
+    {
+      label: "Offer Validity",
+      value: offer.validityText || "Subject to confirmation",
+    },
     {
       label: "Supported Incoterms",
       value: incotermsFormatted,
@@ -619,7 +636,9 @@ export async function generateOfferPdf(
 
   // ---------------- SECTION 2: DOCUMENTATION AVAILABLE ----------------
   if (offer.documentation.length > 0) {
-    drawSectionHeading("2. Export & Compliance Documentation Available");
+    drawSectionHeading(
+      `${sectionNum++}. Export & Compliance Documentation Available`
+    );
 
     const docHalfW = (CONTENT_WIDTH - 12) / 2;
     const rowsCount = Math.ceil(offer.documentation.length / 2);
@@ -669,28 +688,32 @@ export async function generateOfferPdf(
     cursorY -= 7;
   }
 
-  // ---------------- SECTION 3: CONSIGNMENT OVERVIEW ----------------
-  drawSectionHeading("3. Consignment Overview");
-  const descLines = wrapText(offer.description, sansRegular, 9, CONTENT_WIDTH);
-  for (const line of descLines) {
-    ensureSpace(13);
-    if (line === "") {
-      cursorY -= 6;
-    } else {
-      currentPage.drawText(line, {
-        x: MARGIN_X,
-        y: cursorY,
-        size: 9,
-        font: sansRegular,
-        color: INK_BODY,
-      });
-      cursorY -= 12.2;
+  // ---------------- CONSIGNMENT OVERVIEW (OPTIONAL) ----------------
+  if (offer.description.trim().length > 0) {
+    drawSectionHeading(`${sectionNum++}. Consignment Overview`);
+    const descLines = wrapText(offer.description, sansRegular, 9, CONTENT_WIDTH);
+    for (const line of descLines) {
+      ensureSpace(13);
+      if (line === "") {
+        cursorY -= 6;
+      } else {
+        currentPage.drawText(line, {
+          x: MARGIN_X,
+          y: cursorY,
+          size: 9,
+          font: sansRegular,
+          color: INK_BODY,
+        });
+        cursorY -= 12.2;
+      }
     }
+    cursorY -= 7;
   }
-  cursorY -= 7;
 
-  // ---------------- SECTION 4: TERMS & PROCEDURES ----------------
-  drawSectionHeading("4. Commercial Terms & Transaction Procedures");
+  // ---------------- TERMS & PROCEDURES ----------------
+  drawSectionHeading(
+    `${sectionNum++}. Commercial Terms & Transaction Procedures`
+  );
   const termsLines = wrapText(
     offer.termsAndConditions,
     sansRegular,

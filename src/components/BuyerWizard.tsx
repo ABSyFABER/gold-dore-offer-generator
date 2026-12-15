@@ -412,7 +412,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                   Gold Doré Supply Introduction
                 </p>
                 <h3 className="font-heading mt-1 text-xl font-bold text-[#F5EDD8]">
-                  {offer.originCountry} Gold Doré &mdash; {offer.referenceCode}
+                  {offer.originCountry || "African"} Gold Doré &mdash;{" "}
+                  {offer.referenceCode}
                 </h3>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059]/40 bg-[#0A192F] px-3 py-1 text-xs text-[#E6C888]">
@@ -422,28 +423,47 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <SummaryCell label="Origin Country" value={offer.originCountry} />
+              <SummaryCell
+                label="Origin Country"
+                value={offer.originCountry || "Disclosed upon consultation"}
+              />
               <SummaryCell
                 label="Approved Destinations"
-                value={offer.destinations
-                  .map((d) =>
-                    d === "Other" && offer.customDestination
-                      ? `Other (${offer.customDestination})`
-                      : d
-                  )
-                  .join(", ")}
+                value={
+                  offer.destinations.length > 0
+                    ? offer.destinations
+                        .map((d) =>
+                          d === "Other" && offer.customDestination
+                            ? `Other (${offer.customDestination})`
+                            : d
+                        )
+                        .join(", ")
+                    : "N/A (Origin / Local Settlement)"
+                }
               />
               <SummaryCell
                 label="Supported Incoterms"
-                value={offer.incoterms.join(" / ")}
+                value={
+                  offer.incoterms.length > 0
+                    ? offer.incoterms.join(" / ")
+                    : "Confirmed upon consultation"
+                }
               />
               <SummaryCell
                 label="Quantity Range"
-                value={`${offer.quantityMinKg.toLocaleString()} kg – ${offer.quantityMaxKg.toLocaleString()} kg`}
+                value={
+                  offer.quantityMinKg > 0 && offer.quantityMaxKg > 0
+                    ? `${offer.quantityMinKg.toLocaleString()} kg – ${offer.quantityMaxKg.toLocaleString()} kg`
+                    : offer.quantityMinKg > 0
+                      ? `Min ${offer.quantityMinKg.toLocaleString()} kg`
+                      : offer.quantityMaxKg > 0
+                        ? `Up to ${offer.quantityMaxKg.toLocaleString()} kg`
+                        : "On request"
+                }
               />
               <SummaryCell
                 label="Fineness / Purity"
-                value={offer.purityRange}
+                value={offer.purityRange || "Upon assay"}
               />
               <SummaryCell
                 label="Pricing Basis"
@@ -649,24 +669,37 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                         </span>
                       </div>
                       <h4 className="font-heading mt-2 text-lg font-semibold text-[#F5EDD8]">
-                        {alt.originCountry} &rarr; {alt.destinations.join(", ")}
+                        {alt.originCountry || "African Supply"}
+                        {alt.destinations.length > 0 ? (
+                          <> &rarr; {alt.destinations.join(", ")}</>
+                        ) : (
+                          " (Origin / Local)"
+                        )}
                       </h4>
                       <dl className="mt-3 space-y-1.5 text-xs text-[#F5EDD8]/75">
                         <div className="flex justify-between gap-2">
                           <dt className="text-[#F5EDD8]/55">Incoterms:</dt>
                           <dd className="font-medium text-[#E6C888]">
-                            {alt.incoterms.join(", ")}
+                            {alt.incoterms.length > 0
+                              ? alt.incoterms.join(", ")
+                              : "On request"}
                           </dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-[#F5EDD8]/55">Quantity:</dt>
                           <dd>
-                            {alt.quantityMinKg}–{alt.quantityMaxKg} kg
+                            {alt.quantityMinKg > 0 && alt.quantityMaxKg > 0
+                              ? `${alt.quantityMinKg}–${alt.quantityMaxKg} kg`
+                              : alt.quantityMinKg > 0
+                                ? `Min ${alt.quantityMinKg} kg`
+                                : alt.quantityMaxKg > 0
+                                  ? `Up to ${alt.quantityMaxKg} kg`
+                                  : "On request"}
                           </dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-[#F5EDD8]/55">Purity:</dt>
-                          <dd>{alt.purityRange}</dd>
+                          <dd>{alt.purityRange || "Upon assay"}</dd>
                         </div>
                       </dl>
                     </div>

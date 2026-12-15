@@ -138,6 +138,8 @@ export const DOCUMENTATION_OPTIONS = [
   "Export Permit / Ministry Clearance",
   "Independent Assay Report",
   "Customs Declaration & Air Waybill",
+  "C17 Transit Declaration (T1)",
+  "Ownership Certificate",
   "Mining / Dealer License Reference",
   "Non-Criminal Origin & Tax Clearance",
   "Ownership & Packing List",

@@ -249,6 +249,7 @@ export function AdminDashboard({
       "SellerContact",
       "SellerPhone",
       "SellerEmail",
+      "InternalTaskforceLink (CONFIDENTIAL)",
       "MatchCount",
       "LeadCount",
     ];
@@ -272,6 +273,7 @@ export function AdminDashboard({
         o.sellerContactName,
         o.sellerPhone,
         o.sellerEmail,
+        o.sellerNotes,
         o.matchCount ?? 0,
         o.leadCount ?? 0,
       ]
@@ -473,20 +475,32 @@ export function AdminDashboard({
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#F5EDD8]/80">
                         <span>
                           <strong className="text-[#C5A059]">Route:</strong>{" "}
-                          {offer.originCountry} &rarr;{" "}
-                          {offer.destinations.join(", ")}
+                          {offer.originCountry || "Origin TBD"}
+                          {offer.destinations.length > 0 ? (
+                            <> &rarr; {offer.destinations.join(", ")}</>
+                          ) : (
+                            " (Origin / Local)"
+                          )}
                         </span>
                         <span>
                           <strong className="text-[#C5A059]">Incoterms:</strong>{" "}
-                          {offer.incoterms.join(", ")}
+                          {offer.incoterms.length > 0
+                            ? offer.incoterms.join(", ")
+                            : "Not set"}
                         </span>
                         <span>
                           <strong className="text-[#C5A059]">Qty:</strong>{" "}
-                          {offer.quantityMinKg}–{offer.quantityMaxKg} kg
+                          {offer.quantityMinKg > 0 && offer.quantityMaxKg > 0
+                            ? `${offer.quantityMinKg}–${offer.quantityMaxKg} kg`
+                            : offer.quantityMinKg > 0
+                              ? `Min ${offer.quantityMinKg} kg`
+                              : offer.quantityMaxKg > 0
+                                ? `Up to ${offer.quantityMaxKg} kg`
+                                : "On request"}
                         </span>
                         <span>
                           <strong className="text-[#C5A059]">Purity:</strong>{" "}
-                          {offer.purityRange}
+                          {offer.purityRange || "Upon assay"}
                         </span>
                       </div>
 
@@ -501,6 +515,26 @@ export function AdminDashboard({
                           {offer.sellerPhone ? ` · ${offer.sellerPhone}` : ""}
                         </span>
                       </div>
+
+                      {offer.sellerNotes && (
+                        <div className="text-xs text-[#F5EDD8]/70">
+                          <strong className="text-[#C5A059]">
+                            Taskforce Link:
+                          </strong>{" "}
+                          {/^https?:\/\//i.test(offer.sellerNotes) ? (
+                            <a
+                              href={offer.sellerNotes}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#E6C888] underline decoration-[#C5A059]/60 underline-offset-2 hover:text-[#FFD700]"
+                            >
+                              {offer.sellerNotes}
+                            </a>
+                          ) : (
+                            offer.sellerNotes
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Right side: metrics & actions */}

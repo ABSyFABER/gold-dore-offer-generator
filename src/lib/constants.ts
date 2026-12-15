@@ -87,6 +87,13 @@ export const CIF_PROCEDURES = [
       "Seller sells 10% of the consignment via Cash and Carry or Test and Pay and uses that revenue to deliver the remaining 90% DAP to the buyer's destination; buyer pays after final assay at the refinery of their choice.",
   },
   {
+    code: "ESCROW",
+    label: "Escrow Procedure",
+    shortLabel: "Escrow Procedure",
+    description:
+      "Funds are held with an approved independent third-party escrow agent or bank and released upon verified delivery and final refinery assay.",
+  },
+  {
     code: "CUSTOM",
     label: "Custom Procedure Preference",
     shortLabel: "Custom / Financier Procedure",

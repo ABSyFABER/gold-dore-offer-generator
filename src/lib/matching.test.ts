@@ -752,4 +752,40 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       expect(invalid.success).toBe(false);
     }
   });
+
+  it("supports ESCROW procedure in buyer validation, admin offers, and CIF matching", () => {
+    const buyerValid = buyerSubmissionSchema.safeParse({
+      destination: "UAE",
+      originCountry: "Ghana",
+      incoterm: "CIF",
+      cifProcedure: "ESCROW",
+      transactionRole: "Buyer",
+      buyerName: "Jane Doe",
+      buyerCompany: "Bullion Desk",
+      buyerEmail: "jane@bullion.com",
+      buyerPhone: "+971 50 111 2222",
+    });
+    expect(buyerValid.success).toBe(true);
+
+    const escrowOffer = makeOffer({
+      id: "offer-cif-escrow",
+      originCountry: "Uganda",
+      destinations: ["UAE"],
+      incoterms: ["CIF"],
+      cifProcedures: ["ESCROW"],
+    });
+
+    const matchResult = scoreOffer(
+      {
+        destination: "UAE",
+        originCountry: "Ghana",
+        incoterm: "CIF",
+        cifProcedure: "ESCROW",
+      },
+      escrowOffer
+    );
+    expect(matchResult.procedureScore).toBe(30);
+    expect(matchResult.score).toBe(85);
+    expect(matchResult.isMatch).toBe(true);
+  });
 });

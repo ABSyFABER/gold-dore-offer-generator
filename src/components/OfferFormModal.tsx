@@ -133,6 +133,7 @@ export function OfferFormModal({
   const destinationIrrelevant =
     incoterms.length > 0 &&
     incoterms.every((t) => t === "EXW" || t === "FCA");
+  const isPublishing = status === "PUBLISHED";
 
   const applySellerPortfolio = (sellerId: string) => {
     setSelectedSellerId(sellerId);
@@ -291,7 +292,10 @@ export function OfferFormModal({
         issues?: Array<{ message: string }>;
       };
       if (!res.ok) {
-        const issueMsg = data.issues?.[0]?.message;
+        const issueMsg =
+          data.issues && data.issues.length > 0
+            ? data.issues.map((i) => i.message).join(" ")
+            : null;
         setError(issueMsg || data.error || "Failed to save offer.");
         return;
       }
@@ -320,7 +324,7 @@ export function OfferFormModal({
             <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8]">
               {isEditing
                 ? `Edit Offer — ${offer!.referenceCode}`
-                : "Publish New Gold Doré Offer"}
+                : "Create Gold Doré Offer"}
             </h2>
           </div>
           <button
@@ -377,7 +381,10 @@ export function OfferFormModal({
               </label>
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setError(null);
+                }}
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               >
                 {OFFER_STATUSES.map((st) => (
@@ -388,6 +395,22 @@ export function OfferFormModal({
               </select>
             </div>
           </div>
+
+          <p className="-mt-3 text-xs text-[#F5EDD8]/65">
+            {isPublishing ? (
+              <>
+                <strong className="text-[#E6C888]">Publishing mode:</strong>{" "}
+                Fields marked with <span className="text-[#E6C888]">*</span> are
+                required before this offer goes live for buyers.
+              </>
+            ) : (
+              <>
+                <strong className="text-[#E6C888]">Draft / Archive mode:</strong>{" "}
+                No fields are mandatory &mdash; save now and complete required
+                fields whenever you are ready to publish.
+              </>
+            )}
+          </p>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
@@ -777,11 +800,11 @@ export function OfferFormModal({
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Seller Entity / Company Name *
+                  Seller Entity / Company Name {isPublishing ? "*" : ""}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={isPublishing}
                   value={sellerName}
                   onChange={(e) => setSellerName(e.target.value)}
                   placeholder="Confidential exporter entity"
@@ -790,11 +813,11 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Seller Contact Person *
+                  Seller Contact Person {isPublishing ? "*" : ""}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={isPublishing}
                   value={sellerContactName}
                   onChange={(e) => setSellerContactName(e.target.value)}
                   placeholder="Direct mandate or director"
@@ -803,11 +826,11 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Seller Phone / WhatsApp *
+                  Seller Phone / WhatsApp {isPublishing ? "*" : ""}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={isPublishing}
                   value={sellerPhone}
                   onChange={(e) => setSellerPhone(e.target.value)}
                   placeholder="+233 ..."
@@ -840,11 +863,11 @@ export function OfferFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Internal Taskforce Link *
+                  Internal Taskforce Link {isPublishing ? "*" : ""}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={isPublishing}
                   value={sellerNotes}
                   onChange={(e) => setSellerNotes(e.target.value)}
                   placeholder="WhatsApp Taskforce post link or channel reference..."
@@ -882,11 +905,12 @@ export function OfferFormModal({
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Commercial Terms &amp; Transaction Procedures *
+                Commercial Terms &amp; Transaction Procedures{" "}
+                {isPublishing ? "*" : ""}
               </label>
               <textarea
                 rows={4}
-                required
+                required={isPublishing}
                 value={termsAndConditions}
                 onChange={(e) => setTermsAndConditions(e.target.value)}
                 placeholder="Detail step-by-step assay, export, financial instrument, and settlement procedures..."
@@ -981,7 +1005,13 @@ export function OfferFormModal({
               className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-xs"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditing ? "Save Changes" : "Create Offer"}
+              {status === "DRAFT"
+                ? "Save Draft"
+                : status === "PUBLISHED"
+                  ? isEditing
+                    ? "Save & Publish"
+                    : "Publish Offer"
+                  : "Save Archived Offer"}
             </button>
           </div>
         </form>

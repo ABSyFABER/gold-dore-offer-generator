@@ -9,6 +9,7 @@ import {
   updateOfferStatus,
 } from "@/lib/db";
 import {
+  getPublishValidationIssues,
   offerFormSchema,
   sanitizeOptionalText,
   sanitizeStringArray,
@@ -56,6 +57,22 @@ export async function PATCH(
       typeof body.status === "string" &&
       (OFFER_STATUSES as readonly string[]).includes(body.status)
     ) {
+      if (body.status === "PUBLISHED") {
+        const issues = getPublishValidationIssues(existing);
+        if (issues.length > 0) {
+          return NextResponse.json(
+            {
+              error:
+                "Complete required fields before publishing this draft: " +
+                issues.map((i) => i.message.replace(/ is required to publish\.$/, "")).join(", ") +
+                ".",
+              issues,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const updated = await updateOfferStatus(id, body.status);
       return NextResponse.json({ offer: updated });
     }

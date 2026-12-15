@@ -137,6 +137,10 @@ export function AdminDashboard({
   >("ALL");
   const [expandedLeadId, setExpandedLeadId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<{
+    offer: AdminOfferDTO;
+    message: string;
+  } | null>(null);
 
   const stats = useMemo(() => {
     const published = offers.filter((o) => o.status === "PUBLISHED").length;
@@ -233,6 +237,7 @@ export function AdminDashboard({
 
   const handleQuickStatus = async (offerId: string, newStatus: string) => {
     setBusyId(offerId);
+    setStatusError(null);
     try {
       const res = await fetch(`/api/admin/offers/${offerId}`, {
         method: "PATCH",
@@ -241,6 +246,19 @@ export function AdminDashboard({
       });
       if (res.ok) {
         await refreshData();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        const target = offers.find((o) => o.id === offerId);
+        if (target) {
+          setStatusError({
+            offer: target,
+            message:
+              data.error ||
+              "Could not update status. Please complete required fields before publishing.",
+          });
+        }
       }
     } finally {
       setBusyId(null);
@@ -492,6 +510,39 @@ export function AdminDashboard({
       {/* TAB 1: OFFERS LIST */}
       {activeTab === "offers" && (
         <div className="space-y-4">
+          {statusError && (
+            <div
+              role="alert"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-950/35 px-4 py-3 text-xs text-amber-100 sm:flex-row sm:items-center"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <span>{statusError.message}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingOffer(statusError.offer);
+                    setPreselectedSeller(null);
+                    setStatusError(null);
+                    setIsModalOpen(true);
+                  }}
+                  className="btn-gold-primary rounded-md px-3 py-1.5 text-[11px]"
+                >
+                  Edit Draft
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusError(null)}
+                  className="rounded-md border border-amber-400/40 px-2.5 py-1.5 text-[11px] text-amber-200 hover:border-amber-300"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C5A059]/75" />
@@ -597,7 +648,8 @@ export function AdminDashboard({
                       <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-950/20 px-3 py-1 text-xs text-amber-200/90">
                         <Lock className="h-3 w-3 shrink-0 text-amber-300" />
                         <span className="min-w-0 break-words">
-                          <strong>Seller (Internal):</strong> {offer.sellerName}
+                          <strong>Seller (Internal):</strong>{" "}
+                          {offer.sellerName || "Not assigned yet"}
                           {offer.sellerContactName
                             ? ` · ${offer.sellerContactName}`
                             : ""}

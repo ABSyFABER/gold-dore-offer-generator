@@ -654,11 +654,31 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(wrongOriginFob.isMatch).toBe(false);
   });
 
-  it("enforces only the 5 mandatory admin offer fields and includes C17 Transit Declaration (T1) & Ownership Certificate", () => {
+  it("allows Draft and Archived offers with zero mandatory fields, and enforces the 5 mandatory fields only when Publishing", () => {
     expect(DOCUMENTATION_OPTIONS).toContain("C17 Transit Declaration (T1)");
     expect(DOCUMENTATION_OPTIONS).toContain("Ownership Certificate");
 
-    const minimalOffer = {
+    // Completely empty Draft succeeds with zero mandatory fields
+    const emptyDraft = offerFormSchema.safeParse({ status: "DRAFT" });
+    expect(emptyDraft.success).toBe(true);
+
+    // Default status (DRAFT) with all fields blank succeeds
+    const blankDraft = offerFormSchema.safeParse({
+      title: "",
+      sellerName: "",
+      sellerContactName: "",
+      sellerPhone: "",
+      sellerNotes: "",
+      termsAndConditions: "",
+    });
+    expect(blankDraft.success).toBe(true);
+
+    // Archived with empty fields also succeeds
+    const emptyArchived = offerFormSchema.safeParse({ status: "ARCHIVED" });
+    expect(emptyArchived.success).toBe(true);
+
+    const minimalPublishedOffer = {
+      status: "PUBLISHED" as const,
       sellerName: "Ashanti Exports Ltd",
       sellerContactName: "Kwame Mensah",
       sellerPhone: "+233 55 123 4567",
@@ -666,12 +686,12 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       termsAndConditions: "Standard assay and settlement at licensed refinery.",
     };
 
-    const minimalValid = offerFormSchema.safeParse(minimalOffer);
+    const minimalValid = offerFormSchema.safeParse(minimalPublishedOffer);
     expect(minimalValid.success).toBe(true);
 
-    // EXW / FCA offer with empty destinations succeeds cleanly
+    // EXW / FCA published offer with empty destinations succeeds cleanly
     const exwFcaNoDest = offerFormSchema.safeParse({
-      ...minimalOffer,
+      ...minimalPublishedOffer,
       originCountry: "Ghana",
       incoterms: ["EXW", "FCA"],
       destinations: [],
@@ -679,7 +699,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     });
     expect(exwFcaNoDest.success).toBe(true);
 
-    // Omitting any of the 5 mandatory fields fails
+    // When PUBLISHED, omitting any of the 5 mandatory fields fails
     for (const key of [
       "sellerName",
       "sellerContactName",
@@ -688,7 +708,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       "termsAndConditions",
     ] as const) {
       const missing = offerFormSchema.safeParse({
-        ...minimalOffer,
+        ...minimalPublishedOffer,
         [key]: "",
       });
       expect(missing.success).toBe(false);

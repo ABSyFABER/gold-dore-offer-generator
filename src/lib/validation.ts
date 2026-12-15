@@ -181,42 +181,42 @@ export const offerFormSchema = z
     pricingBasis: z.string().max(160).optional().nullable().default(""),
     showPriceToBuyer: z.boolean().optional().default(false),
 
-    // The 5 mandatory fields:
+    // Fields required ONLY when status === "PUBLISHED" (optional for DRAFT / ARCHIVED):
     sellerName: z
       .string()
-      .transform((v) => sanitizeText(v, 180))
-      .refine((v) => v.length >= 2, {
-        message: "Seller Entity / Company Name is required.",
-      }),
+      .max(180)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 180)),
     sellerContactName: z
       .string()
-      .transform((v) => sanitizeText(v, 120))
-      .refine((v) => v.length >= 2, {
-        message: "Seller Contact Person is required.",
-      }),
+      .max(120)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 120)),
     sellerPhone: z
       .string()
-      .transform((v) => sanitizeText(v, 60))
-      .refine((v) => v.length >= 4, {
-        message: "Seller Phone / WhatsApp is required.",
-      }),
+      .max(60)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 60)),
     sellerEmail: z.string().max(160).optional().nullable(),
     sellerAddress: z.string().max(300).optional().nullable(),
     sellerNotes: z
       .string()
-      .transform((v) => sanitizeText(v, 1000))
-      .refine((v) => v.length >= 3, {
-        message: "Internal Taskforce Link is required.",
-      }),
+      .max(1000)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 1000)),
     publishSellerName: z.boolean().optional().default(false),
 
     description: z.string().max(4000).optional().nullable().default(""),
     termsAndConditions: z
       .string()
-      .transform((v) => sanitizeText(v, 5000))
-      .refine((v) => v.length >= 5, {
-        message: "Commercial Terms & Transaction Procedures is required.",
-      }),
+      .max(5000)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v, 5000)),
     documentation: z.array(z.string().max(120)).optional().default([]),
     status: z.enum(OFFER_STATUSES).optional().default("DRAFT"),
   })
@@ -232,7 +232,58 @@ export const offerFormSchema = z
         message: "Maximum quantity must be greater than or equal to minimum quantity.",
       });
     }
+
+    if (data.status === "PUBLISHED") {
+      for (const issue of getPublishValidationIssues(data)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [issue.path],
+          message: issue.message,
+        });
+      }
+    }
   });
+
+export function getPublishValidationIssues(offer: {
+  sellerName?: string | null;
+  sellerContactName?: string | null;
+  sellerPhone?: string | null;
+  sellerNotes?: string | null;
+  termsAndConditions?: string | null;
+}): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+  if (sanitizeText(offer.sellerName, 180).length < 2) {
+    issues.push({
+      path: "sellerName",
+      message: "Seller Entity / Company Name is required to publish.",
+    });
+  }
+  if (sanitizeText(offer.sellerContactName, 120).length < 2) {
+    issues.push({
+      path: "sellerContactName",
+      message: "Seller Contact Person is required to publish.",
+    });
+  }
+  if (sanitizeText(offer.sellerPhone, 60).length < 4) {
+    issues.push({
+      path: "sellerPhone",
+      message: "Seller Phone / WhatsApp is required to publish.",
+    });
+  }
+  if (sanitizeText(offer.sellerNotes, 1000).length < 3) {
+    issues.push({
+      path: "sellerNotes",
+      message: "Internal Taskforce Link is required to publish.",
+    });
+  }
+  if (sanitizeText(offer.termsAndConditions, 5000).length < 5) {
+    issues.push({
+      path: "termsAndConditions",
+      message: "Commercial Terms & Transaction Procedures is required to publish.",
+    });
+  }
+  return issues;
+}
 
 export type OfferFormInput = z.infer<typeof offerFormSchema>;
 

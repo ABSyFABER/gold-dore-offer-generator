@@ -62,27 +62,27 @@ export function BrandFooter() {
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
           {/* Powered by A-B-Sy FABER Consulting & Gold Processing Taskforce */}
-          <div>
+          <div className="w-full lg:w-auto">
             <p className="font-label mb-3 text-[10px] text-[#C5A059]">
               Powered by
             </p>
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
               <a
                 href={FABER_CONSULTING_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
+                className="group flex min-w-0 items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/logos/faber.png"
                   alt="A-B-Sy FABER Consulting"
-                  className="h-10 w-10 rounded-lg border border-[#C5A059]/40 bg-[#0A1628] object-contain p-0.5"
+                  className="h-10 w-10 shrink-0 rounded-lg border border-[#C5A059]/40 bg-[#0A1628] object-contain p-0.5"
                 />
-                <div>
-                  <p className="inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
-                    A-B-Sy FABER Consulting
-                    <ExternalLink className="h-3 w-3 text-[#C5A059]" />
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
+                    <span className="truncate">A-B-Sy FABER Consulting</span>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-[#C5A059]" />
                   </p>
                   <p className="text-[11px] text-[#F5EDD8]/60">
                     Advisory &amp; Mandate Desk
@@ -94,18 +94,18 @@ export function BrandFooter() {
                 href={TASKFORCE_WHATSAPP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
+                className="group flex min-w-0 items-center gap-3 rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/80 px-3.5 py-2.5 transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/logos/taskforce.png"
                   alt="Gold Processing Taskforce"
-                  className="h-10 w-10 rounded-full border border-[#C5A059]/45 bg-[#0A1628] object-contain p-0.5"
+                  className="h-10 w-10 shrink-0 rounded-full border border-[#C5A059]/45 bg-[#0A1628] object-contain p-0.5"
                 />
-                <div>
-                  <p className="inline-flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
-                    Gold Processing Taskforce
-                    <ExternalLink className="h-3 w-3 text-[#C5A059]" />
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 font-heading text-sm font-semibold text-[#F5EDD8] group-hover:text-[#E6C888]">
+                    <span className="truncate">Gold Processing Taskforce</span>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-[#C5A059]" />
                   </p>
                   <p className="text-[11px] text-[#F5EDD8]/60">
                     Official WhatsApp Channel

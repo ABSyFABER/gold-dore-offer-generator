@@ -10,6 +10,7 @@ import {
   ChevronUp,
   Download,
   Edit3,
+  ExternalLink,
   FileSignature,
   FileText,
   Inbox,
@@ -530,10 +531,10 @@ export function AdminDashboard({
               filteredOffers.map((offer) => (
                 <div
                   key={offer.id}
-                  className="faber-panel rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
+                  className="faber-panel overflow-hidden rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
                 >
                   <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                    <div className="space-y-2">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-label rounded border border-[#C5A059]/45 bg-[#0A1628] px-2.5 py-0.5 text-[10px] text-[#E6C888]">
                           {offer.referenceCode}
@@ -556,7 +557,7 @@ export function AdminDashboard({
                         )}
                       </div>
 
-                      <h3 className="font-heading text-xl font-semibold text-[#F5EDD8]">
+                      <h3 className="font-heading break-words text-xl font-semibold text-[#F5EDD8]">
                         {offer.title}
                       </h3>
 
@@ -593,9 +594,9 @@ export function AdminDashboard({
                       </div>
 
                       {/* Internal confidential seller line */}
-                      <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-950/20 px-3 py-1 text-xs text-amber-200/90">
-                        <Lock className="h-3 w-3 text-amber-300" />
-                        <span>
+                      <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-950/20 px-3 py-1 text-xs text-amber-200/90">
+                        <Lock className="h-3 w-3 shrink-0 text-amber-300" />
+                        <span className="min-w-0 break-words">
                           <strong>Seller (Internal):</strong> {offer.sellerName}
                           {offer.sellerContactName
                             ? ` · ${offer.sellerContactName}`
@@ -605,21 +606,30 @@ export function AdminDashboard({
                       </div>
 
                       {offer.sellerNotes && (
-                        <div className="text-xs text-[#F5EDD8]/70">
-                          <strong className="text-[#C5A059]">
-                            Taskforce Link:
-                          </strong>{" "}
+                        <div className="max-w-full">
                           {/^https?:\/\//i.test(offer.sellerNotes) ? (
                             <a
                               href={offer.sellerNotes}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[#E6C888] underline decoration-[#C5A059]/60 underline-offset-2 hover:text-[#FFD700]"
+                              title={offer.sellerNotes}
+                              className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-[#C5A059]/30 bg-[#081326] px-2.5 py-1.5 text-xs text-[#E6C888] transition-colors hover:border-[#D4AF37] hover:text-[#FFD700]"
                             >
-                              {offer.sellerNotes}
+                              <strong className="shrink-0 text-[#C5A059]">
+                                Taskforce Link:
+                              </strong>
+                              <span className="min-w-0 truncate">
+                                {offer.sellerNotes.replace(/^https?:\/\//i, "")}
+                              </span>
+                              <ExternalLink className="h-3 w-3 shrink-0 text-[#C5A059]" />
                             </a>
                           ) : (
-                            offer.sellerNotes
+                            <p className="break-words text-xs text-[#F5EDD8]/75">
+                              <strong className="text-[#C5A059]">
+                                Taskforce Link:
+                              </strong>{" "}
+                              {offer.sellerNotes}
+                            </p>
                           )}
                         </div>
                       )}
@@ -1093,12 +1103,12 @@ export function AdminDashboard({
                 return (
                   <div
                     key={seller.id}
-                    className="faber-panel rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
+                    className="faber-panel overflow-hidden rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
                   >
                     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                      <div className="space-y-2">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <h3 className="font-heading text-xl font-semibold text-[#F5EDD8]">
+                          <h3 className="font-heading break-words text-xl font-semibold text-[#F5EDD8]">
                             {seller.sellerName}
                           </h3>
                           <span className="rounded-full border border-[#C5A059]/40 bg-[#0A1628] px-2.5 py-0.5 text-[10px] font-medium text-[#E6C888]">
@@ -1118,24 +1128,24 @@ export function AdminDashboard({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#F5EDD8]/80">
-                          <span>
+                          <span className="break-words">
                             <strong className="text-[#C5A059]">Contact:</strong>{" "}
                             {seller.sellerContactName}
                           </span>
-                          <span>
+                          <span className="break-words">
                             <strong className="text-[#C5A059]">
                               Phone / WhatsApp:
                             </strong>{" "}
                             {seller.sellerPhone}
                           </span>
                           {seller.sellerEmail && (
-                            <span>
+                            <span className="break-all">
                               <strong className="text-[#C5A059]">Email:</strong>{" "}
                               {seller.sellerEmail}
                             </span>
                           )}
                           {seller.sellerAddress && (
-                            <span>
+                            <span className="break-words">
                               <strong className="text-[#C5A059]">
                                 Address / Vault:
                               </strong>{" "}

@@ -13,6 +13,7 @@ import {
   offerFormSchema,
   quoteRequestSchema,
   sanitizeText,
+  sellerFormSchema,
 } from "./validation";
 
 function makeOffer(overrides: Partial<MatchableOffer> = {}): MatchableOffer {
@@ -691,6 +692,43 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
         [key]: "",
       });
       expect(missing.success).toBe(false);
+    }
+  });
+
+  it("validates Seller Portfolio inputs (all 7 seller fields, minimal required fields, and sanitization)", () => {
+    const fullSeller = sellerFormSchema.safeParse({
+      sellerName: "<b>Ashanti Gold Exports Ltd</b>",
+      sellerContactName: "Kwame Mensah",
+      sellerPhone: "+233 55 123 4567",
+      sellerEmail: "exports@ashantigold.gh",
+      sellerAddress: "Plot 14, Airport City, Accra, Ghana",
+      sellerNotes: "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/142",
+      publishSellerName: true,
+    });
+    expect(fullSeller.success).toBe(true);
+    if (fullSeller.success) {
+      expect(fullSeller.data.sellerName).toBe("Ashanti Gold Exports Ltd");
+      expect(fullSeller.data.publishSellerName).toBe(true);
+    }
+
+    const minimalSeller = sellerFormSchema.safeParse({
+      sellerName: "Nile Minerals Trading",
+      sellerContactName: "Samuel Okello",
+      sellerPhone: "+256 77 987 6543",
+    });
+    expect(minimalSeller.success).toBe(true);
+    if (minimalSeller.success) {
+      expect(minimalSeller.data.publishSellerName).toBe(false);
+    }
+
+    for (const key of ["sellerName", "sellerContactName", "sellerPhone"] as const) {
+      const invalid = sellerFormSchema.safeParse({
+        sellerName: "Nile Minerals Trading",
+        sellerContactName: "Samuel Okello",
+        sellerPhone: "+256 77 987 6543",
+        [key]: "",
+      });
+      expect(invalid.success).toBe(false);
     }
   });
 });

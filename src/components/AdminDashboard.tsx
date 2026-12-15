@@ -19,14 +19,17 @@ import {
   Plus,
   Search,
   Trash2,
+  Users,
 } from "lucide-react";
 import {
   OFFER_STATUSES,
   getCifProcedureShortLabel,
 } from "@/lib/constants";
+import type { AdminSellerRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
 import type { RefineryOption } from "./BuyerWizard";
 import { OfferFormModal } from "./OfferFormModal";
+import { SellerFormModal } from "./SellerFormModal";
 
 export interface AdminQuoteRequestDTO {
   id: string;
@@ -94,24 +97,38 @@ export interface AdminLeadDTO {
 interface AdminDashboardProps {
   initialOffers: AdminOfferDTO[];
   initialLeads: AdminLeadDTO[];
+  initialSellers: AdminSellerRecord[];
   refineries: RefineryOption[];
 }
 
 export function AdminDashboard({
   initialOffers,
   initialLeads,
+  initialSellers,
   refineries,
 }: AdminDashboardProps) {
   const router = useRouter();
   const [offers, setOffers] = useState<AdminOfferDTO[]>(initialOffers);
   const [leads, setLeads] = useState<AdminLeadDTO[]>(initialLeads);
-  const [activeTab, setActiveTab] = useState<"offers" | "leads">("offers");
+  const [sellers, setSellers] = useState<AdminSellerRecord[]>(initialSellers);
+  const [activeTab, setActiveTab] = useState<"offers" | "sellers" | "leads">(
+    "offers"
+  );
 
   // Offer filters & modal state
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [offerQuery, setOfferQuery] = useState("");
   const [editingOffer, setEditingOffer] = useState<AdminOfferDTO | null>(null);
+  const [preselectedSeller, setPreselectedSeller] =
+    useState<AdminSellerRecord | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Seller portfolios filter & modal state
+  const [sellerQuery, setSellerQuery] = useState("");
+  const [editingSeller, setEditingSeller] = useState<AdminSellerRecord | null>(
+    null
+  );
+  const [isSellerModalOpen, setIsSellerModalOpen] = useState(false);
 
   // Lead filters & expanded rows
   const [leadFilter, setLeadFilter] = useState<
@@ -161,6 +178,20 @@ export function AdminDashboard({
     });
   }, [offers, statusFilter, offerQuery]);
 
+  const filteredSellers = useMemo(() => {
+    const q = sellerQuery.trim().toLowerCase();
+    if (!q) return sellers;
+    return sellers.filter(
+      (s) =>
+        s.sellerName.toLowerCase().includes(q) ||
+        s.sellerContactName.toLowerCase().includes(q) ||
+        s.sellerPhone.toLowerCase().includes(q) ||
+        (s.sellerEmail ?? "").toLowerCase().includes(q) ||
+        (s.sellerAddress ?? "").toLowerCase().includes(q) ||
+        (s.sellerNotes ?? "").toLowerCase().includes(q)
+    );
+  }, [sellers, sellerQuery]);
+
   const filteredLeads = useMemo(() => {
     return leads.filter((l) => {
       if (leadFilter === "MATCHED") return !l.isUnmatched;
@@ -171,11 +202,16 @@ export function AdminDashboard({
   }, [leads, leadFilter]);
 
   const refreshData = async () => {
-    const [offersRes, leadsRes] = await Promise.all([
+    const [offersRes, leadsRes, sellersRes] = await Promise.all([
       fetch("/api/admin/offers"),
       fetch("/api/admin/leads"),
+      fetch("/api/admin/sellers"),
     ]);
-    if (offersRes.status === 401 || leadsRes.status === 401) {
+    if (
+      offersRes.status === 401 ||
+      leadsRes.status === 401 ||
+      sellersRes.status === 401
+    ) {
       router.push("/admin/login");
       return;
     }
@@ -186,6 +222,12 @@ export function AdminDashboard({
     if (leadsRes.ok) {
       const lData = (await leadsRes.json()) as { leads: AdminLeadDTO[] };
       setLeads(lData.leads);
+    }
+    if (sellersRes.ok) {
+      const sData = (await sellersRes.json()) as {
+        sellers: AdminSellerRecord[];
+      };
+      setSellers(sData.sellers);
     }
   };
 
@@ -216,6 +258,27 @@ export function AdminDashboard({
     setBusyId(offer.id);
     try {
       const res = await fetch(`/api/admin/offers/${offer.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        await refreshData();
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteSeller = async (seller: AdminSellerRecord) => {
+    if (
+      !window.confirm(
+        `Delete seller portfolio "${seller.sellerName}"? Existing offers will not be affected.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(seller.id);
+    try {
+      const res = await fetch(`/api/admin/sellers/${seller.id}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -305,10 +368,23 @@ export function AdminDashboard({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
+            id="create-seller-btn"
+            type="button"
+            onClick={() => {
+              setEditingSeller(null);
+              setIsSellerModalOpen(true);
+            }}
+            className="btn-gold-outline inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+          >
+            <Users className="h-4 w-4 text-[#D4AF37]" />
+            New Seller
+          </button>
+          <button
             id="create-offer-btn"
             type="button"
             onClick={() => {
               setEditingOffer(null);
+              setPreselectedSeller(null);
               setIsModalOpen(true);
             }}
             className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs"
@@ -354,7 +430,7 @@ export function AdminDashboard({
 
       {/* Tab Switcher */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#C5A059]/30 pb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             id="tab-offers"
             type="button"
@@ -367,6 +443,19 @@ export function AdminDashboard({
           >
             <Layers className="h-4 w-4 text-[#D4AF37]" />
             Offers ({offers.length})
+          </button>
+          <button
+            id="tab-sellers"
+            type="button"
+            onClick={() => setActiveTab("sellers")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-label transition-colors ${
+              activeTab === "sellers"
+                ? "border border-[#D4AF37] bg-[#C5A059]/20 text-[#FFF7E4]"
+                : "border border-transparent text-[#F5EDD8]/70 hover:text-[#E6C888]"
+            }`}
+          >
+            <Users className="h-4 w-4 text-[#D4AF37]" />
+            Seller Portfolios ({sellers.length})
           </button>
           <button
             id="tab-leads"
@@ -959,14 +1048,201 @@ export function AdminDashboard({
         </div>
       )}
 
+      {/* TAB: SELLER PORTFOLIOS */}
+      {activeTab === "sellers" && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C5A059]/75" />
+              <input
+                type="text"
+                value={sellerQuery}
+                onChange={(e) => setSellerQuery(e.target.value)}
+                placeholder="Search seller entity, contact, phone, email, address..."
+                className="faber-input w-full py-2.5 pl-10 pr-4 text-sm"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingSeller(null);
+                setIsSellerModalOpen(true);
+              }}
+              className="btn-gold-primary inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+            >
+              <Plus className="h-4 w-4" />
+              Add Seller Portfolio
+            </button>
+          </div>
+
+          {filteredSellers.length === 0 ? (
+            <div className="faber-panel rounded-xl p-10 text-center text-sm text-[#F5EDD8]/65">
+              {sellers.length === 0
+                ? "No seller portfolios saved yet. Create a seller portfolio to auto-fill seller details whenever you publish a new offer."
+                : "No seller portfolios match your search."}
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {filteredSellers.map((seller) => {
+                const sellerOfferCount = offers.filter(
+                  (o) =>
+                    o.sellerName.trim().toLowerCase() ===
+                    seller.sellerName.trim().toLowerCase()
+                ).length;
+
+                return (
+                  <div
+                    key={seller.id}
+                    className="faber-panel rounded-xl p-5 transition-colors hover:border-[#C5A059]/60"
+                  >
+                    <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h3 className="font-heading text-xl font-semibold text-[#F5EDD8]">
+                            {seller.sellerName}
+                          </h3>
+                          <span className="rounded-full border border-[#C5A059]/40 bg-[#0A1628] px-2.5 py-0.5 text-[10px] font-medium text-[#E6C888]">
+                            {sellerOfferCount}{" "}
+                            {sellerOfferCount === 1 ? "Offer" : "Offers"}
+                          </span>
+                          {seller.publishSellerName ? (
+                            <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                              PDF Name Whitelisted
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded bg-[#0A1628] px-2 py-0.5 text-[10px] text-[#F5EDD8]/60">
+                              <Lock className="h-2.5 w-2.5 text-[#C5A059]" />
+                              Name Private
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#F5EDD8]/80">
+                          <span>
+                            <strong className="text-[#C5A059]">Contact:</strong>{" "}
+                            {seller.sellerContactName}
+                          </span>
+                          <span>
+                            <strong className="text-[#C5A059]">
+                              Phone / WhatsApp:
+                            </strong>{" "}
+                            {seller.sellerPhone}
+                          </span>
+                          {seller.sellerEmail && (
+                            <span>
+                              <strong className="text-[#C5A059]">Email:</strong>{" "}
+                              {seller.sellerEmail}
+                            </span>
+                          )}
+                          {seller.sellerAddress && (
+                            <span>
+                              <strong className="text-[#C5A059]">
+                                Address / Vault:
+                              </strong>{" "}
+                              {seller.sellerAddress}
+                            </span>
+                          )}
+                        </div>
+
+                        {seller.sellerNotes && (
+                          <div className="text-xs text-[#F5EDD8]/75">
+                            <strong className="text-[#C5A059]">
+                              Internal Taskforce Link:
+                            </strong>{" "}
+                            {/^https?:\/\//i.test(seller.sellerNotes) ? (
+                              <a
+                                href={seller.sellerNotes}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#E6C888] underline decoration-[#C5A059]/60 underline-offset-2 hover:text-[#FFD700]"
+                              >
+                                {seller.sellerNotes}
+                              </a>
+                            ) : (
+                              seller.sellerNotes
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingOffer(null);
+                            setPreselectedSeller(seller);
+                            setIsModalOpen(true);
+                          }}
+                          className="btn-gold-primary inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          New Offer
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSeller(seller);
+                            setIsSellerModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#C5A059]/35 bg-[#0A1628] px-2.5 py-1.5 text-xs text-[#F5EDD8] hover:border-[#D4AF37]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={busyId === seller.id}
+                          onClick={() => handleDeleteSeller(seller)}
+                          title="Delete seller portfolio"
+                          className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-950/30 px-2.5 py-1.5 text-xs text-red-300 hover:border-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {isModalOpen && (
         <OfferFormModal
           offer={editingOffer}
+          sellers={sellers}
+          preselectedSeller={preselectedSeller}
           refineries={refineries}
           suggestedRefCode={suggestedRefCode}
-          onClose={() => setIsModalOpen(false)}
+          onClose={() => {
+            setIsModalOpen(false);
+            setPreselectedSeller(null);
+          }}
           onSaved={async () => {
             setIsModalOpen(false);
+            setPreselectedSeller(null);
+            await refreshData();
+          }}
+          onSellerCreated={(newSeller) => {
+            setSellers((prev) =>
+              [...prev, newSeller].sort((a, b) =>
+                a.sellerName.localeCompare(b.sellerName)
+              )
+            );
+          }}
+        />
+      )}
+
+      {isSellerModalOpen && (
+        <SellerFormModal
+          seller={editingSeller}
+          onClose={() => setIsSellerModalOpen(false)}
+          onSaved={async () => {
+            setIsSellerModalOpen(false);
             await refreshData();
           }}
         />

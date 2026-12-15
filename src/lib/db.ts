@@ -676,3 +676,132 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
     quoteRequests: quoteReqsByLead.get(String(l.id)) ?? [],
   }));
 }
+
+export interface SellerWritePayload {
+  sellerName: string;
+  sellerContactName: string;
+  sellerPhone: string;
+  sellerEmail: string | null;
+  sellerAddress: string | null;
+  sellerNotes: string | null;
+  publishSellerName: boolean;
+}
+
+export interface AdminSellerRecord {
+  id: string;
+  sellerName: string;
+  sellerContactName: string;
+  sellerPhone: string;
+  sellerEmail: string | null;
+  sellerAddress: string | null;
+  sellerNotes: string | null;
+  publishSellerName: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function hydrateSellerRow(row: Record<string, unknown>): AdminSellerRecord {
+  return {
+    id: String(row.id),
+    sellerName: String(row.sellerName),
+    sellerContactName: String(row.sellerContactName),
+    sellerPhone: String(row.sellerPhone),
+    sellerEmail: row.sellerEmail ? String(row.sellerEmail) : null,
+    sellerAddress: row.sellerAddress ? String(row.sellerAddress) : null,
+    sellerNotes: row.sellerNotes ? String(row.sellerNotes) : null,
+    publishSellerName: Boolean(row.publishSellerName),
+    createdAt: String(row.createdAt),
+    updatedAt: String(row.updatedAt),
+  };
+}
+
+export async function listAdminSellers(): Promise<AdminSellerRecord[]> {
+  const db = getDb();
+  const { results } = await db
+    .prepare('SELECT * FROM "Seller" ORDER BY sellerName ASC, createdAt DESC')
+    .all<Record<string, unknown>>();
+  return results.map(hydrateSellerRow);
+}
+
+export async function getSellerById(
+  id: string
+): Promise<AdminSellerRecord | null> {
+  const db = getDb();
+  const row = await db
+    .prepare('SELECT * FROM "Seller" WHERE id = ?')
+    .bind(id)
+    .first<Record<string, unknown>>();
+  return row ? hydrateSellerRow(row) : null;
+}
+
+export async function createSeller(
+  data: SellerWritePayload
+): Promise<AdminSellerRecord> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO "Seller" (
+        id, sellerName, sellerContactName, sellerPhone,
+        sellerEmail, sellerAddress, sellerNotes, publishSellerName,
+        createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      data.sellerName,
+      data.sellerContactName,
+      data.sellerPhone,
+      data.sellerEmail,
+      data.sellerAddress,
+      data.sellerNotes,
+      data.publishSellerName ? 1 : 0,
+      now,
+      now
+    )
+    .run();
+
+  const created = await getSellerById(id);
+  if (!created) throw new Error("Seller portfolio creation failed.");
+  return created;
+}
+
+export async function updateSeller(
+  id: string,
+  data: SellerWritePayload
+): Promise<AdminSellerRecord> {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE "Seller" SET
+        sellerName = ?, sellerContactName = ?, sellerPhone = ?,
+        sellerEmail = ?, sellerAddress = ?, sellerNotes = ?,
+        publishSellerName = ?, updatedAt = ?
+       WHERE id = ?`
+    )
+    .bind(
+      data.sellerName,
+      data.sellerContactName,
+      data.sellerPhone,
+      data.sellerEmail,
+      data.sellerAddress,
+      data.sellerNotes,
+      data.publishSellerName ? 1 : 0,
+      now,
+      id
+    )
+    .run();
+
+  const updated = await getSellerById(id);
+  if (!updated) throw new Error("Seller portfolio not found after update.");
+  return updated;
+}
+
+export async function deleteSeller(id: string): Promise<void> {
+  const db = getDb();
+  await db.prepare('DELETE FROM "Seller" WHERE id = ?').bind(id).run();
+}

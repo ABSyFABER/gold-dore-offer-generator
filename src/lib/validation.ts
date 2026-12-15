@@ -267,3 +267,30 @@ export const quoteRequestSchema = z.object({
 });
 
 export type QuoteRequestInput = z.infer<typeof quoteRequestSchema>;
+
+export const sellerFormSchema = z.object({
+  sellerName: z
+    .string()
+    .transform((v) => sanitizeText(v, 180))
+    .refine((v) => v.length >= 2, {
+      message: "Seller Entity / Company Name is required.",
+    }),
+  sellerContactName: z
+    .string()
+    .transform((v) => sanitizeText(v, 120))
+    .refine((v) => v.length >= 2, {
+      message: "Seller Contact Person is required.",
+    }),
+  sellerPhone: z
+    .string()
+    .transform((v) => sanitizeText(v, 60))
+    .refine((v) => v.length >= 4, {
+      message: "Seller Phone / WhatsApp is required.",
+    }),
+  sellerEmail: z.string().max(160).optional().nullable(),
+  sellerAddress: z.string().max(300).optional().nullable(),
+  sellerNotes: z.string().max(1000).optional().nullable(),
+  publishSellerName: z.boolean().optional().default(false),
+});
+
+export type SellerFormInput = z.infer<typeof sellerFormSchema>;

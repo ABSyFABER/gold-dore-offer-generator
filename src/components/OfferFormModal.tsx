@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, Lock, Plus, X } from "lucide-react";
+import { BookmarkPlus, Check, Loader2, Lock, Plus, Users, X } from "lucide-react";
 import {
   CIF_PROCEDURES,
   DESTINATIONS,
@@ -10,23 +10,30 @@ import {
   OFFER_STATUSES,
   ORIGIN_COUNTRIES,
 } from "@/lib/constants";
+import type { AdminSellerRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
 import type { RefineryOption } from "./BuyerWizard";
 
 interface OfferFormModalProps {
   offer: AdminOfferDTO | null;
+  sellers: AdminSellerRecord[];
+  preselectedSeller?: AdminSellerRecord | null;
   refineries: RefineryOption[];
   suggestedRefCode: string;
   onClose: () => void;
   onSaved: () => void;
+  onSellerCreated?: (seller: AdminSellerRecord) => void;
 }
 
 export function OfferFormModal({
   offer,
+  sellers,
+  preselectedSeller = null,
   refineries,
   suggestedRefCode,
   onClose,
   onSaved,
+  onSellerCreated,
 }: OfferFormModalProps) {
   const isEditing = Boolean(offer);
 
@@ -79,17 +86,37 @@ export function OfferFormModal({
     offer?.showPriceToBuyer ?? false
   );
 
-  // Confidential seller identity
-  const [sellerName, setSellerName] = useState(offer?.sellerName ?? "");
-  const [sellerContactName, setSellerContactName] = useState(
-    offer?.sellerContactName ?? ""
+  // Confidential seller identity (initialized from offer when editing, or preselectedSeller when creating)
+  const initialSeller = offer ? null : preselectedSeller;
+  const [selectedSellerId, setSelectedSellerId] = useState<string>(
+    initialSeller?.id ?? ""
   );
-  const [sellerPhone, setSellerPhone] = useState(offer?.sellerPhone ?? "");
-  const [sellerEmail, setSellerEmail] = useState(offer?.sellerEmail ?? "");
-  const [sellerAddress, setSellerAddress] = useState(offer?.sellerAddress ?? "");
-  const [sellerNotes, setSellerNotes] = useState(offer?.sellerNotes ?? "");
+  const [sellerName, setSellerName] = useState(
+    offer?.sellerName ?? initialSeller?.sellerName ?? ""
+  );
+  const [sellerContactName, setSellerContactName] = useState(
+    offer?.sellerContactName ?? initialSeller?.sellerContactName ?? ""
+  );
+  const [sellerPhone, setSellerPhone] = useState(
+    offer?.sellerPhone ?? initialSeller?.sellerPhone ?? ""
+  );
+  const [sellerEmail, setSellerEmail] = useState(
+    offer?.sellerEmail ?? initialSeller?.sellerEmail ?? ""
+  );
+  const [sellerAddress, setSellerAddress] = useState(
+    offer?.sellerAddress ?? initialSeller?.sellerAddress ?? ""
+  );
+  const [sellerNotes, setSellerNotes] = useState(
+    offer?.sellerNotes ?? initialSeller?.sellerNotes ?? ""
+  );
   const [publishSellerName, setPublishSellerName] = useState(
-    offer?.publishSellerName ?? false
+    offer?.publishSellerName ?? initialSeller?.publishSellerName ?? false
+  );
+  const [savingPortfolio, setSavingPortfolio] = useState(false);
+  const [portfolioNotice, setPortfolioNotice] = useState<string | null>(
+    initialSeller
+      ? `Auto-filled from seller portfolio "${initialSeller.sellerName}".`
+      : null
   );
 
   const [description, setDescription] = useState(offer?.description ?? "");
@@ -108,6 +135,78 @@ export function OfferFormModal({
   const destinationIrrelevant =
     incoterms.length > 0 &&
     incoterms.every((t) => t === "EXW" || t === "FCA");
+
+  const applySellerPortfolio = (sellerId: string) => {
+    setSelectedSellerId(sellerId);
+    setPortfolioNotice(null);
+    if (!sellerId) return;
+    const chosen = sellers.find((s) => s.id === sellerId);
+    if (!chosen) return;
+    setSellerName(chosen.sellerName);
+    setSellerContactName(chosen.sellerContactName);
+    setSellerPhone(chosen.sellerPhone);
+    setSellerEmail(chosen.sellerEmail ?? "");
+    setSellerAddress(chosen.sellerAddress ?? "");
+    setSellerNotes(chosen.sellerNotes ?? "");
+    setPublishSellerName(chosen.publishSellerName);
+    setPortfolioNotice(
+      `Auto-filled seller details from "${chosen.sellerName}". You can adjust any field below for this offer.`
+    );
+  };
+
+  const handleSaveAsSellerPortfolio = async () => {
+    setError(null);
+    setPortfolioNotice(null);
+    if (
+      sellerName.trim().length < 2 ||
+      sellerContactName.trim().length < 2 ||
+      sellerPhone.trim().length < 4
+    ) {
+      setError(
+        "Fill in Seller Entity Name, Contact Person, and Phone/WhatsApp before saving to Seller Portfolios."
+      );
+      return;
+    }
+
+    setSavingPortfolio(true);
+    try {
+      const res = await fetch("/api/admin/sellers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sellerName: sellerName.trim(),
+          sellerContactName: sellerContactName.trim(),
+          sellerPhone: sellerPhone.trim(),
+          sellerEmail: sellerEmail.trim() || null,
+          sellerAddress: sellerAddress.trim() || null,
+          sellerNotes: sellerNotes.trim() || null,
+          publishSellerName,
+        }),
+      });
+      const data = (await res.json()) as {
+        seller?: AdminSellerRecord;
+        error?: string;
+        issues?: Array<{ message: string }>;
+      };
+      if (!res.ok || !data.seller) {
+        setError(
+          data.issues?.[0]?.message ||
+            data.error ||
+            "Failed to save seller portfolio."
+        );
+        return;
+      }
+      setSelectedSellerId(data.seller.id);
+      onSellerCreated?.(data.seller);
+      setPortfolioNotice(
+        `Saved "${data.seller.sellerName}" to Seller Portfolios for future offers.`
+      );
+    } catch {
+      setError("Network error while saving seller portfolio.");
+    } finally {
+      setSavingPortfolio(false);
+    }
+  };
 
   const toggleInList = (
     list: string[],
@@ -620,14 +719,63 @@ export function OfferFormModal({
 
           {/* Confidential Seller Details */}
           <div className="rounded-xl border border-amber-500/40 bg-amber-950/15 p-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-label flex items-center gap-2 text-[10px] text-amber-300">
                 <Lock className="h-3.5 w-3.5" />
                 Confidential Seller Identity &amp; Contact (Admin Only)
               </h3>
-              <span className="text-[11px] text-amber-200/75">
-                Never exposed in buyer UI or PDF
-              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={savingPortfolio}
+                  onClick={handleSaveAsSellerPortfolio}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#C5A059]/45 bg-[#0A1628] px-2.5 py-1 text-[11px] font-medium text-[#E6C888] transition-colors hover:border-[#D4AF37] hover:bg-[#C5A059]/15 disabled:opacity-50"
+                >
+                  {savingPortfolio ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <BookmarkPlus className="h-3 w-3 text-[#D4AF37]" />
+                  )}
+                  Save to Seller Portfolios
+                </button>
+                <span className="hidden text-[11px] text-amber-200/75 sm:inline">
+                  Never exposed in buyer UI or PDF
+                </span>
+              </div>
+            </div>
+
+            {/* Seller Portfolio Auto-Fill Selector */}
+            <div className="mb-4 rounded-lg border border-[#C5A059]/35 bg-[#0A1628]/80 p-3.5">
+              <label
+                htmlFor="seller-portfolio-select"
+                className="font-label mb-2 flex items-center gap-1.5 text-[10px] text-[#E6C888]"
+              >
+                <Users className="h-3.5 w-3.5 text-[#D4AF37]" />
+                Select Seller Portfolio (Auto-Fill)
+              </label>
+              <select
+                id="seller-portfolio-select"
+                value={selectedSellerId}
+                onChange={(e) => applySellerPortfolio(e.target.value)}
+                className="faber-input w-full px-3.5 py-2.5 text-sm"
+              >
+                <option value="">
+                  {sellers.length > 0
+                    ? "-- Choose a saved seller portfolio to auto-fill --"
+                    : "-- No seller portfolios saved yet (enter manually or create in Seller Portfolios tab) --"}
+                </option>
+                {sellers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.sellerName} — {s.sellerContactName} ({s.sellerPhone})
+                  </option>
+                ))}
+              </select>
+              {portfolioNotice && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-emerald-300">
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  {portfolioNotice}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">

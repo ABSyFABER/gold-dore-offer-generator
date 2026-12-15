@@ -7,6 +7,7 @@ import {
   listActiveRefineries,
   listAdminLeads,
   listAdminOffersWithCounts,
+  listAdminSellers,
 } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,13 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const [initialOffers, initialLeads, refineries] = await Promise.all([
-    listAdminOffersWithCounts(),
-    listAdminLeads(),
-    listActiveRefineries(),
-  ]);
+  const [initialOffers, initialLeads, initialSellers, refineries] =
+    await Promise.all([
+      listAdminOffersWithCounts(),
+      listAdminLeads(),
+      listAdminSellers(),
+      listActiveRefineries(),
+    ]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -30,6 +33,7 @@ export default async function AdminPage() {
         <AdminDashboard
           initialOffers={initialOffers}
           initialLeads={initialLeads}
+          initialSellers={initialSellers}
           refineries={refineries}
         />
       </main>

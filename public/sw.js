@@ -1,10 +1,10 @@
-const CACHE_NAME = "gold-offer-gen-v3";
+const CACHE_NAME = "gold-offer-gen-v4";
 const PRECACHE_ASSETS = [
   "/offline.html",
-  "/manifest.webmanifest",
+  "/manifest.webmanifest?v=2",
   "/logos/gold-offer-generator-share.jpg?v=2",
-  "/icons/icon-192.png?v=2",
-  "/icons/icon-512.png?v=2",
+  "/icons/icon-192-v2.png",
+  "/icons/icon-512-v2.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -52,25 +52,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static brand icons/logos: cache-first with background refresh
+  // Brand icons, logos, and manifest: network-first so installed PWAs always pull fresh assets
   if (
     url.pathname.startsWith("/icons/") ||
     url.pathname.startsWith("/logos/") ||
     url.pathname === "/manifest.webmanifest"
   ) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
   }
 });

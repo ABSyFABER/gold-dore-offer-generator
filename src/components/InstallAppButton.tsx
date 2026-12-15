@@ -54,11 +54,25 @@ export function InstallAppButton({
     setInstalled(isStandaloneMode());
     setIsIos(detectIos());
 
+    let swRegistration: ServiceWorkerRegistration | null = null;
+    const checkSwUpdate = () => {
+      if (document.visibilityState === "visible") {
+        swRegistration?.update().catch(() => {});
+      }
+    };
+
     if (!swRegistered && "serviceWorker" in navigator) {
       swRegistered = true;
-      navigator.serviceWorker.register("/sw.js").catch((err) => {
-        console.warn("Service worker registration failed:", err);
-      });
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          swRegistration = reg;
+          reg.update().catch(() => {});
+        })
+        .catch((err) => {
+          console.warn("Service worker registration failed:", err);
+        });
+      document.addEventListener("visibilitychange", checkSwUpdate);
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -84,6 +98,7 @@ export function InstallAppButton({
       promptListeners.delete(listener);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
+      document.removeEventListener("visibilitychange", checkSwUpdate);
     };
   }, []);
 
@@ -149,7 +164,7 @@ export function InstallAppButton({
             <div className="flex items-center gap-3.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/icons/icon-192.png?v=2"
+                src="/icons/icon-192-v2.png"
                 alt="Gold Doré Offer Generator"
                 className="h-14 w-14 rounded-full border border-[#D4AF37]/70 bg-[#0A1628]"
               />

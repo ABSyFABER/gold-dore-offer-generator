@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     "https://gold-dore-offer-generator.buildandprotect.workers.dev"
   ),
   applicationName: "Gold Doré Offer Generator",
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest.webmanifest?v=2",
   appleWebApp: {
     capable: true,
     title: "Gold Offer Gen",

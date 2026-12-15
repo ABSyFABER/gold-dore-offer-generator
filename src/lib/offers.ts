@@ -13,6 +13,7 @@ export interface OfferRow {
   incoterms: string;
   fcaRefineries: string;
   cifProcedures: string;
+  swiftInstruments?: string;
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
@@ -37,6 +38,7 @@ export interface OfferRow {
 }
 
 export interface AdminOfferDTO extends MatchableOffer {
+  swiftInstruments: string[];
   validityText: string;
   quantityMinKg: number;
   quantityMaxKg: number;
@@ -74,6 +76,7 @@ export interface PublicOfferDTO {
   incoterms: string[];
   fcaRefineries: string[];
   cifProcedures: string[];
+  swiftInstruments: string[];
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
@@ -103,6 +106,7 @@ export function hydrateOffer(offer: OfferRow): AdminOfferDTO {
     incoterms: safeJsonParseArray(offer.incoterms),
     fcaRefineries: safeJsonParseArray(offer.fcaRefineries),
     cifProcedures: safeJsonParseArray(offer.cifProcedures),
+    swiftInstruments: safeJsonParseArray(offer.swiftInstruments),
     fobExwPaymentTerms: offer.fobExwPaymentTerms,
     quantityMinKg: Number(offer.quantityMinKg),
     quantityMaxKg: Number(offer.quantityMaxKg),
@@ -147,6 +151,7 @@ export function toPublicOffer(offer: OfferRow | AdminOfferDTO): PublicOfferDTO {
     incoterms: hydrated.incoterms,
     fcaRefineries: hydrated.fcaRefineries,
     cifProcedures: hydrated.cifProcedures,
+    swiftInstruments: hydrated.swiftInstruments ?? [],
     fobExwPaymentTerms: hydrated.fobExwPaymentTerms ?? null,
     quantityMinKg: hydrated.quantityMinKg,
     quantityMaxKg: hydrated.quantityMaxKg,

@@ -40,6 +40,7 @@ export interface OfferWritePayload {
   incoterms: string[];
   fcaRefineries: string[];
   cifProcedures: string[];
+  swiftInstruments: string[];
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
@@ -276,11 +277,11 @@ export async function createOffer(
       `INSERT INTO "Offer" (
         id, referenceCode, title, publicationDate, validityText,
         originCountry, destinations, customDestination, incoterms,
-        fcaRefineries, cifProcedures, fobExwPaymentTerms,
+        fcaRefineries, cifProcedures, swiftInstruments, fobExwPaymentTerms,
         quantityMinKg, quantityMaxKg, purityRange, pricingBasis, showPriceToBuyer,
         sellerName, sellerContactName, sellerPhone, sellerEmail, sellerAddress, sellerNotes, publishSellerName,
         description, termsAndConditions, documentation, status, createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -294,6 +295,7 @@ export async function createOffer(
       JSON.stringify(data.incoterms),
       JSON.stringify(data.fcaRefineries),
       JSON.stringify(data.cifProcedures),
+      JSON.stringify(data.swiftInstruments),
       data.fobExwPaymentTerms,
       data.quantityMinKg,
       data.quantityMaxKg,
@@ -333,7 +335,7 @@ export async function updateOffer(
       `UPDATE "Offer" SET
         referenceCode = ?, title = ?, publicationDate = ?, validityText = ?,
         originCountry = ?, destinations = ?, customDestination = ?, incoterms = ?,
-        fcaRefineries = ?, cifProcedures = ?, fobExwPaymentTerms = ?,
+        fcaRefineries = ?, cifProcedures = ?, swiftInstruments = ?, fobExwPaymentTerms = ?,
         quantityMinKg = ?, quantityMaxKg = ?, purityRange = ?, pricingBasis = ?, showPriceToBuyer = ?,
         sellerName = ?, sellerContactName = ?, sellerPhone = ?, sellerEmail = ?, sellerAddress = ?, sellerNotes = ?, publishSellerName = ?,
         description = ?, termsAndConditions = ?, documentation = ?, status = ?, updatedAt = ?
@@ -350,6 +352,7 @@ export async function updateOffer(
       JSON.stringify(data.incoterms),
       JSON.stringify(data.fcaRefineries),
       JSON.stringify(data.cifProcedures),
+      JSON.stringify(data.swiftInstruments),
       data.fobExwPaymentTerms,
       data.quantityMinKg,
       data.quantityMaxKg,

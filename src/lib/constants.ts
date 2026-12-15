@@ -60,10 +60,10 @@ export type IncotermCode = (typeof INCOTERMS)[number]["code"];
 export const CIF_PROCEDURES = [
   {
     code: "SBLC_DLC_BLOCKED_FUNDS",
-    label: "SBLC / DLC / Blocked Funds",
-    shortLabel: "SBLC / DLC / Blocked Funds",
+    label: "SBLC / DLC / Blocked Funds / Admin Hold",
+    shortLabel: "SBLC / DLC / Blocked Funds / Admin Hold",
     description:
-      "Consignment backed by a Standby Letter of Credit, Documentary Letter of Credit, or bank-confirmed Blocked Funds instrument.",
+      "Consignment backed by a Standby Letter of Credit (SBLC), Documentary Letter of Credit (DLC), bank-confirmed Blocked Funds, or Administrative Hold (Admin Hold) SWIFT message transfer.",
   },
   {
     code: "POF",
@@ -103,6 +103,61 @@ export const CIF_PROCEDURES = [
 ] as const;
 
 export type CifProcedureCode = (typeof CIF_PROCEDURES)[number]["code"];
+
+export const SWIFT_INSTRUMENTS = [
+  { code: "SBLC", label: "SBLC" },
+  { code: "DLC", label: "DLC" },
+  { code: "BLOCKED_FUNDS", label: "Blocked Funds" },
+  { code: "ADMIN_HOLD", label: "Admin Hold" },
+] as const;
+
+export type SwiftInstrumentCode = (typeof SWIFT_INSTRUMENTS)[number]["code"];
+
+export const SWIFT_INSTRUMENT_PRESETS = [
+  {
+    id: "SBLC_ONLY",
+    label: "SBLC Only",
+    codes: ["SBLC"] as SwiftInstrumentCode[],
+  },
+  {
+    id: "SBLC_DLC",
+    label: "SBLC & DLC",
+    codes: ["SBLC", "DLC"] as SwiftInstrumentCode[],
+  },
+  {
+    id: "SBLC_DLC_BLOCKED",
+    label: "SBLC, DLC & Blocked Funds",
+    codes: ["SBLC", "DLC", "BLOCKED_FUNDS"] as SwiftInstrumentCode[],
+  },
+  {
+    id: "ALL",
+    label: "All (SBLC, DLC, Blocked Funds & Admin Hold)",
+    codes: [
+      "SBLC",
+      "DLC",
+      "BLOCKED_FUNDS",
+      "ADMIN_HOLD",
+    ] as SwiftInstrumentCode[],
+  },
+] as const;
+
+export function getSwiftInstrumentLabel(code: string): string {
+  const item = SWIFT_INSTRUMENTS.find((s) => s.code === code);
+  return item ? item.label : code;
+}
+
+export function formatSwiftInstruments(codes: string[] | null | undefined): string {
+  if (!codes || codes.length === 0) return "";
+  const normalized = codes.map((c) => c.trim().toUpperCase());
+  const allCodes = SWIFT_INSTRUMENTS.map((s) => s.code as string);
+  if (allCodes.every((c) => normalized.includes(c))) {
+    return "All (SBLC, DLC, Blocked Funds & Admin Hold)";
+  }
+  if (normalized.length === 1 && normalized[0] === "SBLC") {
+    return "SBLC Only";
+  }
+  return normalized.map(getSwiftInstrumentLabel).join(", ");
+}
 
 export const CUSTOM_CIF_PROCEDURE_PREFIX = "CUSTOM:";
 

@@ -33,6 +33,7 @@ import {
   INCOTERMS,
   ORIGIN_COUNTRIES,
   TRANSACTION_ROLE_OPTIONS,
+  formatSwiftInstruments,
   getCifProcedureShortLabel,
   getIncotermLabel,
 } from "@/lib/constants";
@@ -491,6 +492,14 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     .join(" · ")}
                 />
               )}
+              {offer.cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS") &&
+                offer.swiftInstruments &&
+                offer.swiftInstruments.length > 0 && (
+                  <SummaryCell
+                    label="Acceptable SWIFT Message Transfers"
+                    value={formatSwiftInstruments(offer.swiftInstruments)}
+                  />
+                )}
               {offer.fobExwPaymentTerms && (
                 <SummaryCell
                   label="FOB / EXW Payment Terms"

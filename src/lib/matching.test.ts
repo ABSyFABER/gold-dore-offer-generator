@@ -5,7 +5,11 @@ import {
   type BuyerRequirement,
   type MatchableOffer,
 } from "./matching";
-import { DOCUMENTATION_OPTIONS } from "./constants";
+import {
+  DOCUMENTATION_OPTIONS,
+  formatSwiftInstruments,
+  getCifProcedureLabel,
+} from "./constants";
 import { toPublicOffer, type AdminOfferDTO } from "./offers";
 import { generateOfferPdf } from "./pdf";
 import {
@@ -346,6 +350,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
   it("strips seller details and hides pricing unless showPriceToBuyer is true", () => {
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
+      swiftInstruments: [],
       validityText: "14 days",
       purityRange: "94–96%",
       pricingBasis: "LBMA minus 7% Secret",
@@ -375,6 +380,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
   it("generates a valid A4 PDF buffer with zero seller identity leakage", async () => {
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
+      swiftInstruments: [],
       validityText: "14 days from issue",
       purityRange: "94–97%",
       pricingBasis: "LBMA minus 6% Net",
@@ -787,5 +793,43 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(matchResult.procedureScore).toBe(30);
     expect(matchResult.score).toBe(85);
     expect(matchResult.isMatch).toBe(true);
+  });
+
+  it("includes Admin Hold in SBLC/DLC/Blocked Funds procedure and validates/formats SWIFT message transfers", () => {
+    expect(getCifProcedureLabel("SBLC_DLC_BLOCKED_FUNDS")).toContain("Admin Hold");
+    expect(formatSwiftInstruments(["SBLC"])).toBe("SBLC Only");
+    expect(formatSwiftInstruments(["SBLC", "DLC"])).toBe("SBLC, DLC");
+    expect(formatSwiftInstruments(["SBLC", "DLC", "BLOCKED_FUNDS"])).toBe(
+      "SBLC, DLC, Blocked Funds"
+    );
+    expect(
+      formatSwiftInstruments(["SBLC", "DLC", "BLOCKED_FUNDS", "ADMIN_HOLD"])
+    ).toBe("All (SBLC, DLC, Blocked Funds & Admin Hold)");
+
+    const validSwiftOffer = offerFormSchema.safeParse({
+      status: "PUBLISHED",
+      incoterms: ["CIF"],
+      cifProcedures: ["SBLC_DLC_BLOCKED_FUNDS"],
+      swiftInstruments: ["SBLC", "DLC", "ADMIN_HOLD"],
+      sellerName: "Ashanti Exports Ltd",
+      sellerContactName: "Kwame Mensah",
+      sellerPhone: "+233 55 123 4567",
+      sellerNotes: "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/200",
+      termsAndConditions: "Standard SWIFT MT760/MT700 settlement after assay.",
+    });
+    expect(validSwiftOffer.success).toBe(true);
+    if (validSwiftOffer.success) {
+      expect(validSwiftOffer.data.swiftInstruments).toEqual([
+        "SBLC",
+        "DLC",
+        "ADMIN_HOLD",
+      ]);
+    }
+
+    const invalidSwiftCode = offerFormSchema.safeParse({
+      status: "DRAFT",
+      swiftInstruments: ["INVALID_CODE"],
+    });
+    expect(invalidSwiftCode.success).toBe(false);
   });
 });

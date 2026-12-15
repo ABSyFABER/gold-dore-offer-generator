@@ -10,6 +10,7 @@ import {
 } from "pdf-lib";
 import {
   DEFAULT_BOOKING_URL,
+  formatSwiftInstruments,
   getCifProcedureShortLabel,
   getIncotermLabel,
 } from "./constants";
@@ -487,6 +488,15 @@ export async function generateOfferPdf(
       `CIF Procedures: ${offer.cifProcedures
         .map((c) => getCifProcedureShortLabel(c))
         .join(", ")}`
+    );
+  }
+  if (
+    offer.cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS") &&
+    offer.swiftInstruments &&
+    offer.swiftInstruments.length > 0
+  ) {
+    procedureParts.push(
+      `Acceptable SWIFT Message Transfers: ${formatSwiftInstruments(offer.swiftInstruments)}`
     );
   }
   if (offer.fobExwPaymentTerms) {

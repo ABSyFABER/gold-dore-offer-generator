@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   OFFER_STATUSES,
+  formatSwiftInstruments,
   getCifProcedureShortLabel,
 } from "@/lib/constants";
 import type { AdminSellerRecord } from "@/lib/db";
@@ -698,6 +699,14 @@ export function AdminDashboard({
                           <strong className="text-[#C5A059]">Purity:</strong>{" "}
                           {offer.purityRange || "Upon assay"}
                         </span>
+                        {offer.cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS") &&
+                          offer.swiftInstruments &&
+                          offer.swiftInstruments.length > 0 && (
+                            <span>
+                              <strong className="text-[#C5A059]">SWIFT:</strong>{" "}
+                              {formatSwiftInstruments(offer.swiftInstruments)}
+                            </span>
+                          )}
                       </div>
 
                       {/* Internal confidential seller line */}

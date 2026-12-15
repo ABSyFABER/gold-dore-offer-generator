@@ -9,6 +9,8 @@ import {
   INCOTERMS,
   OFFER_STATUSES,
   ORIGIN_COUNTRIES,
+  SWIFT_INSTRUMENTS,
+  SWIFT_INSTRUMENT_PRESETS,
 } from "@/lib/constants";
 import type { AdminSellerRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
@@ -70,6 +72,9 @@ export function OfferFormModal({
   const [customRefineryInput, setCustomRefineryInput] = useState("");
   const [cifProcedures, setCifProcedures] = useState<string[]>(
     offer?.cifProcedures ?? []
+  );
+  const [swiftInstruments, setSwiftInstruments] = useState<string[]>(
+    offer?.swiftInstruments ?? []
   );
   const [fobExwPaymentTerms, setFobExwPaymentTerms] = useState(
     offer?.fobExwPaymentTerms ?? ""
@@ -254,6 +259,11 @@ export function OfferFormModal({
         incoterms,
         fcaRefineries: incoterms.includes("FCA") ? fcaRefineries : [],
         cifProcedures: incoterms.includes("CIF") ? cifProcedures : [],
+        swiftInstruments:
+          incoterms.includes("CIF") &&
+          cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS")
+            ? swiftInstruments
+            : [],
         fobExwPaymentTerms:
           incoterms.includes("FOB") || incoterms.includes("EXW")
             ? fobExwPaymentTerms.trim() || null
@@ -593,6 +603,72 @@ export function OfferFormModal({
                   Select &ldquo;Custom / Financier Procedure&rdquo; if this supplier
                   accommodates bespoke buyer or financier-backed structures upon request.
                 </p>
+
+                {/* Conditional SWIFT Message Transfers specification when SBLC / DLC / Blocked Funds / Admin Hold is selected */}
+                {cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS") && (
+                  <div className="mt-4 rounded-lg border border-[#D4AF37]/40 bg-[#0A1628]/85 p-4">
+                    <label className="font-label mb-2 block text-[10px] text-[#E6C888]">
+                      Acceptable SWIFT Message Transfers
+                    </label>
+                    <p className="mb-3 text-[11px] text-[#F5EDD8]/65">
+                      Choose a quick preset or toggle the exact SWIFT instruments accepted by this supplier:
+                    </p>
+
+                    {/* Quick Presets */}
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {SWIFT_INSTRUMENT_PRESETS.map((preset) => {
+                        const presetSorted = [...preset.codes].sort().join(",");
+                        const currentSorted = [...swiftInstruments].sort().join(",");
+                        const active = presetSorted === currentSorted;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setSwiftInstruments([...preset.codes])}
+                            className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                              active
+                                ? "border-[#D4AF37] bg-[#C5A059]/30 text-[#FFF7E4]"
+                                : "border-[#C5A059]/30 bg-[#081326] text-[#F5EDD8]/75 hover:border-[#C5A059]/70 hover:text-[#E6C888]"
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Individual SWIFT Instrument Toggles */}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[#C5A059]/20 pt-3">
+                      <span className="text-[11px] text-[#F5EDD8]/55">
+                        Individual selection:
+                      </span>
+                      {SWIFT_INSTRUMENTS.map((inst) => {
+                        const selected = swiftInstruments.includes(inst.code);
+                        return (
+                          <button
+                            key={inst.code}
+                            type="button"
+                            onClick={() =>
+                              toggleInList(
+                                swiftInstruments,
+                                setSwiftInstruments,
+                                inst.code
+                              )
+                            }
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                              selected
+                                ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
+                                : "border-[#C5A059]/25 bg-[#0A192F] text-[#F5EDD8]/65 hover:border-[#C5A059]/60"
+                            }`}
+                          >
+                            {selected && <Check className="h-3 w-3 text-[#D4AF37]" />}
+                            {inst.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

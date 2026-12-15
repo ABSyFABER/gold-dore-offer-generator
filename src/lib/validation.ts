@@ -5,11 +5,13 @@ import {
   INCOTERMS,
   OFFER_STATUSES,
   ORIGIN_COUNTRIES,
+  SWIFT_INSTRUMENTS,
   TRANSACTION_ROLES,
 } from "./constants";
 
 const INCOTERM_CODES = INCOTERMS.map((i) => i.code) as [string, ...string[]];
 const CIF_CODES = CIF_PROCEDURES.map((c) => c.code) as [string, ...string[]];
+const SWIFT_CODES = SWIFT_INSTRUMENTS.map((s) => s.code) as [string, ...string[]];
 
 /**
  * Sanitizes free-text input by stripping HTML tags, control characters,
@@ -172,6 +174,10 @@ export const offerFormSchema = z
     fcaRefineries: z.array(z.string().max(120)).optional().default([]),
     cifProcedures: z
       .array(z.enum(CIF_CODES as [string, ...string[]]))
+      .optional()
+      .default([]),
+    swiftInstruments: z
+      .array(z.enum(SWIFT_CODES as [string, ...string[]]))
       .optional()
       .default([]),
     fobExwPaymentTerms: z.string().max(300).optional().nullable(),

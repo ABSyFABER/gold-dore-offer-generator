@@ -99,6 +99,11 @@ export async function POST(request: NextRequest) {
         ? sanitizeStringArray(d.fcaRefineries)
         : [],
       cifProcedures: d.incoterms.includes("CIF") ? d.cifProcedures : [],
+      swiftInstruments:
+        d.incoterms.includes("CIF") &&
+        d.cifProcedures.includes("SBLC_DLC_BLOCKED_FUNDS")
+          ? d.swiftInstruments
+          : [],
       fobExwPaymentTerms:
         d.incoterms.includes("FOB") || d.incoterms.includes("EXW")
           ? sanitizeOptionalText(d.fobExwPaymentTerms, 300)

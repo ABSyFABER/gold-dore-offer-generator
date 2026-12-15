@@ -683,7 +683,6 @@ export interface SellerWritePayload {
   sellerPhone: string;
   sellerEmail: string | null;
   sellerAddress: string | null;
-  sellerNotes: string | null;
   publishSellerName: boolean;
 }
 
@@ -694,7 +693,6 @@ export interface AdminSellerRecord {
   sellerPhone: string;
   sellerEmail: string | null;
   sellerAddress: string | null;
-  sellerNotes: string | null;
   publishSellerName: boolean;
   createdAt: string;
   updatedAt: string;
@@ -708,7 +706,6 @@ function hydrateSellerRow(row: Record<string, unknown>): AdminSellerRecord {
     sellerPhone: String(row.sellerPhone),
     sellerEmail: row.sellerEmail ? String(row.sellerEmail) : null,
     sellerAddress: row.sellerAddress ? String(row.sellerAddress) : null,
-    sellerNotes: row.sellerNotes ? String(row.sellerNotes) : null,
     publishSellerName: Boolean(row.publishSellerName),
     createdAt: String(row.createdAt),
     updatedAt: String(row.updatedAt),
@@ -745,9 +742,9 @@ export async function createSeller(
     .prepare(
       `INSERT INTO "Seller" (
         id, sellerName, sellerContactName, sellerPhone,
-        sellerEmail, sellerAddress, sellerNotes, publishSellerName,
+        sellerEmail, sellerAddress, publishSellerName,
         createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -756,7 +753,6 @@ export async function createSeller(
       data.sellerPhone,
       data.sellerEmail,
       data.sellerAddress,
-      data.sellerNotes,
       data.publishSellerName ? 1 : 0,
       now,
       now
@@ -779,7 +775,7 @@ export async function updateSeller(
     .prepare(
       `UPDATE "Seller" SET
         sellerName = ?, sellerContactName = ?, sellerPhone = ?,
-        sellerEmail = ?, sellerAddress = ?, sellerNotes = ?,
+        sellerEmail = ?, sellerAddress = ?,
         publishSellerName = ?, updatedAt = ?
        WHERE id = ?`
     )
@@ -789,7 +785,6 @@ export async function updateSeller(
       data.sellerPhone,
       data.sellerEmail,
       data.sellerAddress,
-      data.sellerNotes,
       data.publishSellerName ? 1 : 0,
       now,
       id

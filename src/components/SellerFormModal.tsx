@@ -26,7 +26,6 @@ export function SellerFormModal({
   const [sellerAddress, setSellerAddress] = useState(
     seller?.sellerAddress ?? ""
   );
-  const [sellerNotes, setSellerNotes] = useState(seller?.sellerNotes ?? "");
   const [publishSellerName, setPublishSellerName] = useState(
     seller?.publishSellerName ?? false
   );
@@ -46,7 +45,6 @@ export function SellerFormModal({
         sellerPhone: sellerPhone.trim(),
         sellerEmail: sellerEmail.trim() || null,
         sellerAddress: sellerAddress.trim() || null,
-        sellerNotes: sellerNotes.trim() || null,
         publishSellerName,
       };
 
@@ -189,7 +187,7 @@ export function SellerFormModal({
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs text-[#F5EDD8]/85">
                   Seller Address / Vault Location
                 </label>
@@ -198,19 +196,6 @@ export function SellerFormModal({
                   value={sellerAddress}
                   onChange={(e) => setSellerAddress(e.target.value)}
                   placeholder="City, region, licensed vault address..."
-                  className="faber-input w-full px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-[#F5EDD8]/85">
-                  Internal Taskforce Link
-                </label>
-                <input
-                  type="text"
-                  value={sellerNotes}
-                  onChange={(e) => setSellerNotes(e.target.value)}
-                  placeholder="WhatsApp Taskforce post link or channel ref..."
                   className="faber-input w-full px-3.5 py-2.5 text-sm"
                 />
               </div>

@@ -289,7 +289,6 @@ export const sellerFormSchema = z.object({
     }),
   sellerEmail: z.string().max(160).optional().nullable(),
   sellerAddress: z.string().max(300).optional().nullable(),
-  sellerNotes: z.string().max(1000).optional().nullable(),
   publishSellerName: z.boolean().optional().default(false),
 });
 

@@ -53,7 +53,6 @@ export async function POST(request: NextRequest) {
       sellerPhone: sanitizeText(d.sellerPhone, 60),
       sellerEmail: sanitizeOptionalText(d.sellerEmail, 160),
       sellerAddress: sanitizeOptionalText(d.sellerAddress, 300),
-      sellerNotes: sanitizeOptionalText(d.sellerNotes, 1000),
       publishSellerName: Boolean(d.publishSellerName),
     });
 

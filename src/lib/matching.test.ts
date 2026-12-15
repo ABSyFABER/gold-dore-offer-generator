@@ -695,20 +695,21 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     }
   });
 
-  it("validates Seller Portfolio inputs (all 7 seller fields, minimal required fields, and sanitization)", () => {
+  it("validates Seller Portfolio inputs (seller profile fields only, excluding offer-specific Taskforce link)", () => {
     const fullSeller = sellerFormSchema.safeParse({
       sellerName: "<b>Ashanti Gold Exports Ltd</b>",
       sellerContactName: "Kwame Mensah",
       sellerPhone: "+233 55 123 4567",
       sellerEmail: "exports@ashantigold.gh",
       sellerAddress: "Plot 14, Airport City, Accra, Ghana",
-      sellerNotes: "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/142",
+      sellerNotes: "https://whatsapp.com/channel/should-not-be-stored-on-seller",
       publishSellerName: true,
     });
     expect(fullSeller.success).toBe(true);
     if (fullSeller.success) {
       expect(fullSeller.data.sellerName).toBe("Ashanti Gold Exports Ltd");
       expect(fullSeller.data.publishSellerName).toBe(true);
+      expect("sellerNotes" in fullSeller.data).toBe(false);
     }
 
     const minimalSeller = sellerFormSchema.safeParse({

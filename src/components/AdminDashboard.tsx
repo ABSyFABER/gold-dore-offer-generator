@@ -187,8 +187,7 @@ export function AdminDashboard({
         s.sellerContactName.toLowerCase().includes(q) ||
         s.sellerPhone.toLowerCase().includes(q) ||
         (s.sellerEmail ?? "").toLowerCase().includes(q) ||
-        (s.sellerAddress ?? "").toLowerCase().includes(q) ||
-        (s.sellerNotes ?? "").toLowerCase().includes(q)
+        (s.sellerAddress ?? "").toLowerCase().includes(q)
     );
   }, [sellers, sellerQuery]);
 
@@ -1144,26 +1143,6 @@ export function AdminDashboard({
                             </span>
                           )}
                         </div>
-
-                        {seller.sellerNotes && (
-                          <div className="text-xs text-[#F5EDD8]/75">
-                            <strong className="text-[#C5A059]">
-                              Internal Taskforce Link:
-                            </strong>{" "}
-                            {/^https?:\/\//i.test(seller.sellerNotes) ? (
-                              <a
-                                href={seller.sellerNotes}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[#E6C888] underline decoration-[#C5A059]/60 underline-offset-2 hover:text-[#FFD700]"
-                              >
-                                {seller.sellerNotes}
-                              </a>
-                            ) : (
-                              seller.sellerNotes
-                            )}
-                          </div>
-                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">

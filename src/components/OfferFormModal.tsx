@@ -106,16 +106,14 @@ export function OfferFormModal({
   const [sellerAddress, setSellerAddress] = useState(
     offer?.sellerAddress ?? initialSeller?.sellerAddress ?? ""
   );
-  const [sellerNotes, setSellerNotes] = useState(
-    offer?.sellerNotes ?? initialSeller?.sellerNotes ?? ""
-  );
+  const [sellerNotes, setSellerNotes] = useState(offer?.sellerNotes ?? "");
   const [publishSellerName, setPublishSellerName] = useState(
     offer?.publishSellerName ?? initialSeller?.publishSellerName ?? false
   );
   const [savingPortfolio, setSavingPortfolio] = useState(false);
   const [portfolioNotice, setPortfolioNotice] = useState<string | null>(
     initialSeller
-      ? `Auto-filled from seller portfolio "${initialSeller.sellerName}".`
+      ? `Auto-filled from seller portfolio "${initialSeller.sellerName}". Enter the offer-specific Internal Taskforce Link below.`
       : null
   );
 
@@ -147,10 +145,9 @@ export function OfferFormModal({
     setSellerPhone(chosen.sellerPhone);
     setSellerEmail(chosen.sellerEmail ?? "");
     setSellerAddress(chosen.sellerAddress ?? "");
-    setSellerNotes(chosen.sellerNotes ?? "");
     setPublishSellerName(chosen.publishSellerName);
     setPortfolioNotice(
-      `Auto-filled seller details from "${chosen.sellerName}". You can adjust any field below for this offer.`
+      `Auto-filled seller details from "${chosen.sellerName}". Enter the offer-specific Internal Taskforce Link below.`
     );
   };
 
@@ -179,7 +176,6 @@ export function OfferFormModal({
           sellerPhone: sellerPhone.trim(),
           sellerEmail: sellerEmail.trim() || null,
           sellerAddress: sellerAddress.trim() || null,
-          sellerNotes: sellerNotes.trim() || null,
           publishSellerName,
         }),
       });

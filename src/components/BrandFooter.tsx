@@ -98,7 +98,7 @@ export function BrandFooter() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logos/taskforce.png"
+                  src="/logos/taskforce.png?v=2"
                   alt="Gold Processing Taskforce"
                   className="h-10 w-10 shrink-0 rounded-full border border-[#C5A059]/45 bg-[#0A1628] object-contain p-0.5"
                 />

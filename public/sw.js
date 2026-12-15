@@ -1,4 +1,4 @@
-const CACHE_NAME = "gold-offer-gen-v1";
+const CACHE_NAME = "gold-offer-gen-v2";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/manifest.webmanifest",

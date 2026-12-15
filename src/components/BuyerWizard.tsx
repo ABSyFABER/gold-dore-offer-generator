@@ -36,6 +36,7 @@ import {
   formatSwiftInstruments,
   getCifProcedureShortLabel,
   getIncotermLabel,
+  getQuantityScheduleSummary,
 } from "@/lib/constants";
 import type { ScoreBreakdown } from "@/lib/matching";
 import type { PublicOfferDTO } from "@/lib/offers";
@@ -508,6 +509,41 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               )}
               <SummaryCell label="Offer Validity" value={offer.validityText} />
             </div>
+
+            {/* 12-Month Delivery Schedule */}
+            {(() => {
+              const sched = getQuantityScheduleSummary({
+                trialQuantityKg: offer.trialQuantityKg,
+                monthlyQuantityKg: offer.monthlyQuantityKg,
+                quantitySchedule: offer.quantitySchedule,
+              });
+              if (!sched.hasAnySchedule) return null;
+              return (
+                <div className="mt-4 rounded-lg border border-[#C5A059]/30 bg-[#081326]/75 p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-label text-[10px] text-[#C5A059]">
+                      12-Month Delivery Schedule
+                    </p>
+                    <span className="rounded bg-[#0A192F] px-2 py-0.5 text-[11px] font-medium text-[#E6C888]">
+                      Total: {sched.totalVolumeKg.toLocaleString("en-US")} kg
+                      {sched.totalMonths > 0
+                        ? ` · ${sched.totalMonths} ${sched.totalMonths === 1 ? "month" : "months"}`
+                        : ""}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {sched.lines.map((line) => (
+                      <span
+                        key={line}
+                        className="rounded-md border border-[#C5A059]/25 bg-[#0A192F] px-2.5 py-1 text-xs text-[#F5EDD8]/90"
+                      >
+                        {line}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Documentation Pills */}
             {offer.documentation.length > 0 && (

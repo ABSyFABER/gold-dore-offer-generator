@@ -13,6 +13,7 @@ import {
   formatSwiftInstruments,
   getCifProcedureShortLabel,
   getIncotermLabel,
+  getQuantityScheduleSummary,
 } from "./constants";
 import type { PublicOfferDTO } from "./offers";
 import { FABER_LOGO_BASE64, TASKFORCE_LOGO_BASE64 } from "./pdfLogos";
@@ -507,6 +508,12 @@ export async function generateOfferPdf(
       ? `${procedureParts.join("  |  ")}  --  Note: Custom financier procedures are available upon request.`
       : "Standard verified assay & settlement protocol. Custom financier procedures are available upon request.";
 
+  const scheduleSummary = getQuantityScheduleSummary({
+    trialQuantityKg: offer.trialQuantityKg,
+    monthlyQuantityKg: offer.monthlyQuantityKg,
+    quantitySchedule: offer.quantitySchedule,
+  });
+
   const summaryRows: Array<{ label: string; value: string; fullWidth?: boolean }> = [
     {
       label: "Origin Country",
@@ -515,6 +522,18 @@ export async function generateOfferPdf(
     { label: "Approved Destinations", value: destinationsFormatted },
     { label: "Quantity Range", value: quantityFormatted },
     { label: "Fineness / Purity", value: offer.purityRange || "Upon assay" },
+    ...(scheduleSummary.hasAnySchedule
+      ? [
+          {
+            label: "12-Month Delivery Schedule",
+            value: scheduleSummary.compactSummary
+              .replace(/×/g, "x")
+              .replace(/·/g, "|")
+              .replace(/–/g, "-"),
+            fullWidth: true,
+          },
+        ]
+      : []),
     {
       label: "Pricing Basis",
       value:

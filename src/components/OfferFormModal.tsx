@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { BookmarkPlus, Check, Loader2, Lock, Plus, Users, X } from "lucide-react";
+import { BookmarkPlus, Check, Loader2, Lock, Plus, Trash2, Users, X } from "lucide-react";
 import {
   CIF_PROCEDURES,
+  CONTRACT_TOTAL_MONTHS,
   DESTINATIONS,
   DOCUMENTATION_OPTIONS,
   INCOTERMS,
@@ -11,6 +12,8 @@ import {
   ORIGIN_COUNTRIES,
   SWIFT_INSTRUMENTS,
   SWIFT_INSTRUMENT_PRESETS,
+  getQuantityScheduleSummary,
+  type QuantitySchedulePhase,
 } from "@/lib/constants";
 import type { AdminSellerRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
@@ -84,6 +87,24 @@ export function OfferFormModal({
   );
   const [quantityMaxKg, setQuantityMaxKg] = useState(
     offer && offer.quantityMaxKg > 0 ? String(offer.quantityMaxKg) : ""
+  );
+  const [trialQuantityKg, setTrialQuantityKg] = useState(
+    offer?.trialQuantityKg && offer.trialQuantityKg > 0
+      ? String(offer.trialQuantityKg)
+      : ""
+  );
+  const [monthlyQuantityKg, setMonthlyQuantityKg] = useState(
+    offer?.monthlyQuantityKg && offer.monthlyQuantityKg > 0
+      ? String(offer.monthlyQuantityKg)
+      : ""
+  );
+  const [schedulePhases, setSchedulePhases] = useState<
+    Array<{ quantityKg: string; months: string }>
+  >(
+    (offer?.quantitySchedule ?? []).map((p) => ({
+      quantityKg: String(p.quantityKg),
+      months: String(p.months),
+    }))
   );
   const [purityRange, setPurityRange] = useState(offer?.purityRange ?? "");
   const [pricingBasis, setPricingBasis] = useState(offer?.pricingBasis ?? "");
@@ -238,6 +259,67 @@ export function OfferFormModal({
     setCustomDocInput("");
   };
 
+  const parsedTrialQty =
+    trialQuantityKg.trim() !== "" && Number(trialQuantityKg) > 0
+      ? Number(trialQuantityKg)
+      : null;
+  const parsedMonthlyQty =
+    monthlyQuantityKg.trim() !== "" && Number(monthlyQuantityKg) > 0
+      ? Number(monthlyQuantityKg)
+      : null;
+  const parsedPhases: QuantitySchedulePhase[] = schedulePhases
+    .map((p) => ({
+      quantityKg: Number(p.quantityKg),
+      months: Math.round(Number(p.months)),
+    }))
+    .filter(
+      (p) =>
+        Number.isFinite(p.quantityKg) &&
+        p.quantityKg > 0 &&
+        Number.isFinite(p.months) &&
+        p.months >= 1
+    );
+
+  const liveScheduleSummary = getQuantityScheduleSummary({
+    trialQuantityKg: parsedTrialQty,
+    monthlyQuantityKg: parsedMonthlyQty,
+    quantitySchedule: parsedPhases,
+  });
+
+  const trialMonthsUsed = parsedTrialQty !== null ? 1 : 0;
+  const enteredPhaseMonths = schedulePhases.reduce((sum, p) => {
+    const m = Math.round(Number(p.months));
+    return sum + (Number.isFinite(m) && m > 0 ? m : 0);
+  }, 0);
+  const totalEnteredMonths = trialMonthsUsed + enteredPhaseMonths;
+  const remainingToTwelve = CONTRACT_TOTAL_MONTHS - totalEnteredMonths;
+
+  const addSchedulePhase = () => {
+    const defaultMonths = remainingToTwelve > 0 ? String(remainingToTwelve) : "1";
+    const defaultQty =
+      schedulePhases.length === 0 && parsedMonthlyQty
+        ? String(parsedMonthlyQty)
+        : "";
+    setSchedulePhases([
+      ...schedulePhases,
+      { quantityKg: defaultQty, months: defaultMonths },
+    ]);
+  };
+
+  const updateSchedulePhase = (
+    idx: number,
+    field: "quantityKg" | "months",
+    value: string
+  ) => {
+    setSchedulePhases((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: value } : row))
+    );
+  };
+
+  const removeSchedulePhase = (idx: number) => {
+    setSchedulePhases((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -270,6 +352,11 @@ export function OfferFormModal({
             : null,
         quantityMinKg: quantityMinKg.trim() === "" ? 0 : Number(quantityMinKg),
         quantityMaxKg: quantityMaxKg.trim() === "" ? 0 : Number(quantityMaxKg),
+        trialQuantityKg:
+          trialQuantityKg.trim() === "" ? null : Number(trialQuantityKg),
+        monthlyQuantityKg:
+          monthlyQuantityKg.trim() === "" ? null : Number(monthlyQuantityKg),
+        quantitySchedule: parsedPhases,
         purityRange: purityRange.trim(),
         pricingBasis: pricingBasis.trim(),
         showPriceToBuyer,
@@ -742,36 +829,227 @@ export function OfferFormModal({
             </div>
           )}
 
-          {/* Quantity, Purity, Pricing */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Min Quantity (kg)
+          {/* Quantities & 12-Month Delivery Schedule */}
+          <div className="space-y-4 rounded-xl border border-[#C5A059]/25 bg-[#081326]/70 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="font-label block text-[10px] text-[#C5A059]">
+                Quantities &amp; 12-Month Delivery Schedule
               </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={quantityMinKg}
-                onChange={(e) => setQuantityMinKg(e.target.value)}
-                placeholder="Optional"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
-              />
+              <span className="text-[11px] text-[#F5EDD8]/60">
+                Total contract duration: 12 months (Trial = Month 1)
+              </span>
             </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
-                Max Quantity (kg)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                value={quantityMaxKg}
-                onChange={(e) => setQuantityMaxKg(e.target.value)}
-                placeholder="Optional"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
-              />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
+                  Min Quantity (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={quantityMinKg}
+                  onChange={(e) => setQuantityMinKg(e.target.value)}
+                  placeholder="Optional"
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
+                  Max Quantity (kg)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={quantityMaxKg}
+                  onChange={(e) => setQuantityMaxKg(e.target.value)}
+                  placeholder="Optional"
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
+                  Trial Quantity (kg &middot; Mo 1)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={trialQuantityKg}
+                  onChange={(e) => setTrialQuantityKg(e.target.value)}
+                  placeholder="e.g., 100"
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
+                  Monthly Quantity (kg/mo)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={monthlyQuantityKg}
+                  onChange={(e) => setMonthlyQuantityKg(e.target.value)}
+                  placeholder="e.g., 300"
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+                {schedulePhases.length > 0 && (
+                  <p className="mt-1 text-[10px] text-[#F5EDD8]/55">
+                    Using varying schedule phases below
+                  </p>
+                )}
+              </div>
             </div>
+
+            {/* Varying Quantities Builder (always totals 12 months; Trial = Month 1) */}
+            <div className="border-t border-[#C5A059]/20 pt-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-label text-[10px] text-[#E6C888]">
+                    Varying Monthly Quantities (Optional Ramp-Up Schedule)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#F5EDD8]/60">
+                    Example: Trial 100 kg (Mo 1), then 300 kg/mo for 3 months, then 500 kg/mo for 8 months (= 12 months total).
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {schedulePhases.length > 0 && (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        totalEnteredMonths === CONTRACT_TOTAL_MONTHS
+                          ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                          : totalEnteredMonths > CONTRACT_TOTAL_MONTHS
+                            ? "border-red-400/50 bg-red-500/20 text-red-200"
+                            : "border-amber-400/50 bg-amber-500/20 text-amber-200"
+                      }`}
+                    >
+                      {totalEnteredMonths} / {CONTRACT_TOTAL_MONTHS} months
+                      {remainingToTwelve > 0
+                        ? ` (${remainingToTwelve} left)`
+                        : remainingToTwelve < 0
+                          ? ` (${Math.abs(remainingToTwelve)} over)`
+                          : ""}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={addSchedulePhase}
+                    disabled={schedulePhases.length >= CONTRACT_TOTAL_MONTHS}
+                    className="btn-gold-outline inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-[11px] disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Phase
+                  </button>
+                </div>
+              </div>
+
+              {schedulePhases.length > 0 && (
+                <div className="space-y-2.5">
+                  {/* Fixed Month 1 Trial row when trialQuantityKg is set */}
+                  {parsedTrialQty !== null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#C5A059]/10 px-3.5 py-2 text-xs">
+                      <span className="font-semibold text-[#E6C888]">
+                        Month 1 (Trial Shipment)
+                      </span>
+                      <span className="text-[#F5EDD8]">
+                        <strong>{parsedTrialQty.toLocaleString("en-US")} kg</strong>{" "}
+                        &times; 1 month
+                      </span>
+                    </div>
+                  )}
+
+                  {(() => {
+                    let cursor = parsedTrialQty !== null ? 2 : 1;
+                    return schedulePhases.map((phase, idx) => {
+                      const mosNum = Math.max(1, Math.round(Number(phase.months) || 1));
+                      const startM = cursor;
+                      const endM = cursor + mosNum - 1;
+                      cursor = endM + 1;
+                      const rangeText =
+                        mosNum === 1 ? `Month ${startM}` : `Months ${startM}–${endM}`;
+
+                      return (
+                        <div
+                          key={idx}
+                          className="grid grid-cols-1 items-end gap-2.5 rounded-lg border border-[#C5A059]/25 bg-[#0A1628] p-3 sm:grid-cols-[120px_1fr_130px_auto]"
+                        >
+                          <div>
+                            <p className="font-label text-[9px] text-[#C5A059]">
+                              Phase {idx + 1}
+                            </p>
+                            <p className="mt-1 text-xs font-medium text-[#E6C888]">
+                              {rangeText}
+                            </p>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-[#F5EDD8]/75">
+                              Quantity (kg / month)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              step="any"
+                              value={phase.quantityKg}
+                              onChange={(e) =>
+                                updateSchedulePhase(idx, "quantityKg", e.target.value)
+                              }
+                              placeholder="e.g., 300"
+                              className="faber-input w-full px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] text-[#F5EDD8]/75">
+                              Duration (months)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              max={CONTRACT_TOTAL_MONTHS}
+                              step="1"
+                              value={phase.months}
+                              onChange={(e) =>
+                                updateSchedulePhase(idx, "months", e.target.value)
+                              }
+                              placeholder="e.g., 3"
+                              className="faber-input w-full px-3 py-1.5 text-sm"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeSchedulePhase(idx)}
+                            title="Remove phase"
+                            className="inline-flex h-9 items-center justify-center rounded-md border border-red-500/30 bg-red-950/30 px-2.5 text-red-300 hover:border-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+              )}
+
+              {/* Live 12-Month Summary Preview */}
+              {liveScheduleSummary.hasAnySchedule && (
+                <div className="mt-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/90 px-3.5 py-2.5 text-xs text-[#F5EDD8]/85">
+                  <span className="font-label text-[9px] text-[#C5A059]">
+                    Schedule Preview:
+                  </span>{" "}
+                  <span className="text-[#E6C888]">
+                    {liveScheduleSummary.compactSummary}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Purity & Pricing */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-[#E6C888]">
                 Fineness / Purity Range

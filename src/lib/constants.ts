@@ -285,3 +285,157 @@ export function safeJsonParseArray(value: string | string[] | null | undefined):
     return [];
   }
 }
+
+export const CONTRACT_TOTAL_MONTHS = 12;
+
+export interface QuantitySchedulePhase {
+  quantityKg: number;
+  months: number;
+}
+
+export function safeJsonParseQuantitySchedule(
+  value: string | QuantitySchedulePhase[] | null | undefined
+): QuantitySchedulePhase[] {
+  if (!value) return [];
+  const raw = Array.isArray(value)
+    ? value
+    : (() => {
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })();
+
+  const result: QuantitySchedulePhase[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const qty = Number(rec.quantityKg);
+    const mos = Math.round(Number(rec.months));
+    if (Number.isFinite(qty) && qty > 0 && Number.isFinite(mos) && mos >= 1) {
+      result.push({ quantityKg: qty, months: mos });
+    }
+  }
+  return result;
+}
+
+export interface QuantityScheduleSummary {
+  hasTrial: boolean;
+  hasMonthly: boolean;
+  hasVaryingPhases: boolean;
+  hasAnySchedule: boolean;
+  trialMonths: number;
+  phaseMonths: number;
+  totalMonths: number;
+  remainingMonths: number;
+  totalVolumeKg: number;
+  lines: string[];
+  compactSummary: string;
+}
+
+export function getQuantityScheduleSummary(input: {
+  trialQuantityKg?: number | null;
+  monthlyQuantityKg?: number | null;
+  quantitySchedule?: QuantitySchedulePhase[] | null;
+}): QuantityScheduleSummary {
+  const trialQty =
+    input.trialQuantityKg && input.trialQuantityKg > 0
+      ? input.trialQuantityKg
+      : null;
+  const monthlyQty =
+    input.monthlyQuantityKg && input.monthlyQuantityKg > 0
+      ? input.monthlyQuantityKg
+      : null;
+  const phases = (input.quantitySchedule ?? []).filter(
+    (p) => p.quantityKg > 0 && p.months >= 1
+  );
+
+  const hasTrial = trialQty !== null;
+  const hasMonthly = monthlyQty !== null;
+  const hasVaryingPhases = phases.length > 0;
+  const hasAnySchedule = hasTrial || hasMonthly || hasVaryingPhases;
+
+  const trialMonths = hasTrial ? 1 : 0;
+  const phaseMonths = phases.reduce((sum, p) => sum + p.months, 0);
+
+  const lines: string[] = [];
+  const parts: string[] = [];
+  let totalVolumeKg = 0;
+  let monthCursor = 1;
+
+  if (trialQty !== null) {
+    const qtyStr = `${trialQty.toLocaleString("en-US")} kg`;
+    lines.push(`Month 1 (Trial): ${qtyStr}`);
+    parts.push(`Trial ${qtyStr} (Mo 1)`);
+    totalVolumeKg += trialQty;
+    monthCursor = 2;
+  }
+
+  if (hasVaryingPhases) {
+    for (const p of phases) {
+      const startM = monthCursor;
+      const endM = monthCursor + p.months - 1;
+      const rangeLabel =
+        p.months === 1 ? `Month ${startM}` : `Months ${startM}–${endM}`;
+      const qtyStr = `${p.quantityKg.toLocaleString("en-US")} kg/mo`;
+      const mosLabel = p.months === 1 ? "1 mo" : `${p.months} mos`;
+      lines.push(`${rangeLabel} (${mosLabel}): ${qtyStr}`);
+      parts.push(`${qtyStr} × ${mosLabel}`);
+      totalVolumeKg += p.quantityKg * p.months;
+      monthCursor = endM + 1;
+    }
+    const totalMonths = trialMonths + phaseMonths;
+    return {
+      hasTrial,
+      hasMonthly,
+      hasVaryingPhases,
+      hasAnySchedule,
+      trialMonths,
+      phaseMonths,
+      totalMonths,
+      remainingMonths: CONTRACT_TOTAL_MONTHS - totalMonths,
+      totalVolumeKg,
+      lines,
+      compactSummary: `${parts.join(" · ")} (${totalMonths} mos, ${totalVolumeKg.toLocaleString("en-US")} kg total)`,
+    };
+  }
+
+  if (monthlyQty !== null) {
+    const remaining = CONTRACT_TOTAL_MONTHS - trialMonths;
+    const startM = monthCursor;
+    const endM = CONTRACT_TOTAL_MONTHS;
+    const qtyStr = `${monthlyQty.toLocaleString("en-US")} kg/mo`;
+    lines.push(`Months ${startM}–${endM} (${remaining} mos): ${qtyStr}`);
+    parts.push(`${qtyStr} × ${remaining} mos`);
+    totalVolumeKg += monthlyQty * remaining;
+    return {
+      hasTrial,
+      hasMonthly,
+      hasVaryingPhases: false,
+      hasAnySchedule: true,
+      trialMonths,
+      phaseMonths: remaining,
+      totalMonths: CONTRACT_TOTAL_MONTHS,
+      remainingMonths: 0,
+      totalVolumeKg,
+      lines,
+      compactSummary: `${parts.join(" · ")} (${CONTRACT_TOTAL_MONTHS} mos, ${totalVolumeKg.toLocaleString("en-US")} kg total)`,
+    };
+  }
+
+  return {
+    hasTrial,
+    hasMonthly: false,
+    hasVaryingPhases: false,
+    hasAnySchedule,
+    trialMonths,
+    phaseMonths: 0,
+    totalMonths: trialMonths,
+    remainingMonths: CONTRACT_TOTAL_MONTHS - trialMonths,
+    totalVolumeKg,
+    lines,
+    compactSummary: parts.join(" · "),
+  };
+}

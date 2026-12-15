@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import type { QuantitySchedulePhase } from "./constants";
 import { hydrateOffer, type AdminOfferDTO, type OfferRow } from "./offers";
 
 interface D1PreparedStatementLike {
@@ -44,6 +45,9 @@ export interface OfferWritePayload {
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
+  trialQuantityKg: number | null;
+  monthlyQuantityKg: number | null;
+  quantitySchedule: QuantitySchedulePhase[];
   purityRange: string;
   pricingBasis: string;
   showPriceToBuyer: boolean;
@@ -278,10 +282,11 @@ export async function createOffer(
         id, referenceCode, title, publicationDate, validityText,
         originCountry, destinations, customDestination, incoterms,
         fcaRefineries, cifProcedures, swiftInstruments, fobExwPaymentTerms,
-        quantityMinKg, quantityMaxKg, purityRange, pricingBasis, showPriceToBuyer,
+        quantityMinKg, quantityMaxKg, trialQuantityKg, monthlyQuantityKg, quantitySchedule,
+        purityRange, pricingBasis, showPriceToBuyer,
         sellerName, sellerContactName, sellerPhone, sellerEmail, sellerAddress, sellerNotes, publishSellerName,
         description, termsAndConditions, documentation, status, createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -299,6 +304,9 @@ export async function createOffer(
       data.fobExwPaymentTerms,
       data.quantityMinKg,
       data.quantityMaxKg,
+      data.trialQuantityKg,
+      data.monthlyQuantityKg,
+      JSON.stringify(data.quantitySchedule),
       data.purityRange,
       data.pricingBasis,
       data.showPriceToBuyer ? 1 : 0,
@@ -336,7 +344,8 @@ export async function updateOffer(
         referenceCode = ?, title = ?, publicationDate = ?, validityText = ?,
         originCountry = ?, destinations = ?, customDestination = ?, incoterms = ?,
         fcaRefineries = ?, cifProcedures = ?, swiftInstruments = ?, fobExwPaymentTerms = ?,
-        quantityMinKg = ?, quantityMaxKg = ?, purityRange = ?, pricingBasis = ?, showPriceToBuyer = ?,
+        quantityMinKg = ?, quantityMaxKg = ?, trialQuantityKg = ?, monthlyQuantityKg = ?, quantitySchedule = ?,
+        purityRange = ?, pricingBasis = ?, showPriceToBuyer = ?,
         sellerName = ?, sellerContactName = ?, sellerPhone = ?, sellerEmail = ?, sellerAddress = ?, sellerNotes = ?, publishSellerName = ?,
         description = ?, termsAndConditions = ?, documentation = ?, status = ?, updatedAt = ?
        WHERE id = ?`
@@ -356,6 +365,9 @@ export async function updateOffer(
       data.fobExwPaymentTerms,
       data.quantityMinKg,
       data.quantityMaxKg,
+      data.trialQuantityKg,
+      data.monthlyQuantityKg,
+      JSON.stringify(data.quantitySchedule),
       data.purityRange,
       data.pricingBasis,
       data.showPriceToBuyer ? 1 : 0,

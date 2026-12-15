@@ -1,4 +1,8 @@
-import { safeJsonParseArray } from "./constants";
+import {
+  safeJsonParseArray,
+  safeJsonParseQuantitySchedule,
+  type QuantitySchedulePhase,
+} from "./constants";
 import type { MatchableOffer } from "./matching";
 
 export interface OfferRow {
@@ -17,6 +21,9 @@ export interface OfferRow {
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
+  trialQuantityKg?: number | null;
+  monthlyQuantityKg?: number | null;
+  quantitySchedule?: string;
   purityRange: string;
   pricingBasis: string;
   showPriceToBuyer: number | boolean;
@@ -42,6 +49,9 @@ export interface AdminOfferDTO extends MatchableOffer {
   validityText: string;
   quantityMinKg: number;
   quantityMaxKg: number;
+  trialQuantityKg: number | null;
+  monthlyQuantityKg: number | null;
+  quantitySchedule: QuantitySchedulePhase[];
   purityRange: string;
   pricingBasis: string;
   showPriceToBuyer: boolean;
@@ -80,6 +90,9 @@ export interface PublicOfferDTO {
   fobExwPaymentTerms: string | null;
   quantityMinKg: number;
   quantityMaxKg: number;
+  trialQuantityKg: number | null;
+  monthlyQuantityKg: number | null;
+  quantitySchedule: QuantitySchedulePhase[];
   purityRange: string;
   pricingBasis: string | null;
   showPriceToBuyer: boolean;
@@ -91,6 +104,12 @@ export interface PublicOfferDTO {
 
 function toIso(val: string | Date): string {
   return typeof val === "string" ? val : val.toISOString();
+}
+
+function toOptionalPositiveNumber(val: unknown): number | null {
+  if (val === null || val === undefined || val === "") return null;
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
 export function hydrateOffer(offer: OfferRow): AdminOfferDTO {
@@ -110,6 +129,9 @@ export function hydrateOffer(offer: OfferRow): AdminOfferDTO {
     fobExwPaymentTerms: offer.fobExwPaymentTerms,
     quantityMinKg: Number(offer.quantityMinKg),
     quantityMaxKg: Number(offer.quantityMaxKg),
+    trialQuantityKg: toOptionalPositiveNumber(offer.trialQuantityKg),
+    monthlyQuantityKg: toOptionalPositiveNumber(offer.monthlyQuantityKg),
+    quantitySchedule: safeJsonParseQuantitySchedule(offer.quantitySchedule),
     purityRange: offer.purityRange,
     pricingBasis: offer.pricingBasis,
     showPriceToBuyer: Boolean(offer.showPriceToBuyer),
@@ -155,6 +177,9 @@ export function toPublicOffer(offer: OfferRow | AdminOfferDTO): PublicOfferDTO {
     fobExwPaymentTerms: hydrated.fobExwPaymentTerms ?? null,
     quantityMinKg: hydrated.quantityMinKg,
     quantityMaxKg: hydrated.quantityMaxKg,
+    trialQuantityKg: hydrated.trialQuantityKg ?? null,
+    monthlyQuantityKg: hydrated.monthlyQuantityKg ?? null,
+    quantitySchedule: hydrated.quantitySchedule ?? [],
     purityRange: hydrated.purityRange,
     pricingBasis: hydrated.showPriceToBuyer ? hydrated.pricingBasis : null,
     showPriceToBuyer: hydrated.showPriceToBuyer,

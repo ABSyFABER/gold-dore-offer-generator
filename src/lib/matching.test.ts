@@ -9,6 +9,7 @@ import {
   DOCUMENTATION_OPTIONS,
   formatSwiftInstruments,
   getCifProcedureLabel,
+  getQuantityScheduleSummary,
 } from "./constants";
 import { toPublicOffer, type AdminOfferDTO } from "./offers";
 import { generateOfferPdf } from "./pdf";
@@ -351,6 +352,9 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
       swiftInstruments: [],
+      trialQuantityKg: null,
+      monthlyQuantityKg: null,
+      quantitySchedule: [],
       validityText: "14 days",
       purityRange: "94–96%",
       pricingBasis: "LBMA minus 7% Secret",
@@ -381,6 +385,12 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
       swiftInstruments: [],
+      trialQuantityKg: 100,
+      monthlyQuantityKg: null,
+      quantitySchedule: [
+        { quantityKg: 300, months: 3 },
+        { quantityKg: 500, months: 8 },
+      ],
       validityText: "14 days from issue",
       purityRange: "94–97%",
       pricingBasis: "LBMA minus 6% Net",
@@ -831,5 +841,84 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       swiftInstruments: ["INVALID_CODE"],
     });
     expect(invalidSwiftCode.success).toBe(false);
+  });
+
+  it("validates and summarizes trial, monthly, and varying 12-month delivery schedules (Trial = Month 1)", () => {
+    // Exact example: Trial 100 kg (Mo 1), 300 kg/mo × 3 mos (Mos 2–4), 500 kg/mo × 8 mos (Mos 5–12)
+    const summary = getQuantityScheduleSummary({
+      trialQuantityKg: 100,
+      monthlyQuantityKg: null,
+      quantitySchedule: [
+        { quantityKg: 300, months: 3 },
+        { quantityKg: 500, months: 8 },
+      ],
+    });
+    expect(summary.totalMonths).toBe(12);
+    expect(summary.remainingMonths).toBe(0);
+    expect(summary.totalVolumeKg).toBe(5000);
+    expect(summary.lines).toEqual([
+      "Month 1 (Trial): 100 kg",
+      "Months 2–4 (3 mos): 300 kg/mo",
+      "Months 5–12 (8 mos): 500 kg/mo",
+    ]);
+
+    // Steady monthly + trial automatically spans 12 months (1 trial + 11 monthly)
+    const steadyWithTrial = getQuantityScheduleSummary({
+      trialQuantityKg: 100,
+      monthlyQuantityKg: 300,
+      quantitySchedule: [],
+    });
+    expect(steadyWithTrial.totalMonths).toBe(12);
+    expect(steadyWithTrial.totalVolumeKg).toBe(3400);
+
+    const basePublished = {
+      status: "PUBLISHED" as const,
+      sellerName: "Ashanti Exports Ltd",
+      sellerContactName: "Kwame Mensah",
+      sellerPhone: "+233 55 123 4567",
+      sellerNotes: "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/301",
+      termsAndConditions: "Standard assay and settlement at licensed refinery.",
+    };
+
+    // Valid 12-month ramp-up schedule passes when PUBLISHED
+    const valid12 = offerFormSchema.safeParse({
+      ...basePublished,
+      trialQuantityKg: 100,
+      quantitySchedule: [
+        { quantityKg: 300, months: 3 },
+        { quantityKg: 500, months: 8 },
+      ],
+    });
+    expect(valid12.success).toBe(true);
+
+    // Incomplete schedule (1 + 3 + 6 = 10 months) fails when PUBLISHED
+    const shortSchedule = offerFormSchema.safeParse({
+      ...basePublished,
+      trialQuantityKg: 100,
+      quantitySchedule: [
+        { quantityKg: 300, months: 3 },
+        { quantityKg: 500, months: 6 },
+      ],
+    });
+    expect(shortSchedule.success).toBe(false);
+
+    // Schedule exceeding 12 months (1 + 5 + 8 = 14 months) fails even as DRAFT
+    const overSchedule = offerFormSchema.safeParse({
+      status: "DRAFT",
+      trialQuantityKg: 100,
+      quantitySchedule: [
+        { quantityKg: 300, months: 5 },
+        { quantityKg: 500, months: 8 },
+      ],
+    });
+    expect(overSchedule.success).toBe(false);
+
+    // Partial schedule under 12 months can still be saved as DRAFT
+    const partialDraft = offerFormSchema.safeParse({
+      status: "DRAFT",
+      trialQuantityKg: 100,
+      quantitySchedule: [{ quantityKg: 300, months: 3 }],
+    });
+    expect(partialDraft.success).toBe(true);
   });
 });

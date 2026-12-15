@@ -1,12 +1,14 @@
 import { z } from "zod";
 import {
   CIF_PROCEDURES,
+  CONTRACT_TOTAL_MONTHS,
   DESTINATIONS,
   INCOTERMS,
   OFFER_STATUSES,
   ORIGIN_COUNTRIES,
   SWIFT_INSTRUMENTS,
   TRANSACTION_ROLES,
+  type QuantitySchedulePhase,
 } from "./constants";
 
 const INCOTERM_CODES = INCOTERMS.map((i) => i.code) as [string, ...string[]];
@@ -146,6 +148,47 @@ const optionalNonNegativeNumber = z
     message: "Quantity must be a valid non-negative number.",
   });
 
+const optionalPositiveNullableNumber = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .optional()
+  .transform((val) => {
+    if (val === null || val === undefined || val === "") return null;
+    const num = typeof val === "number" ? val : Number(val);
+    if (!Number.isFinite(num)) return NaN;
+    if (num === 0) return null;
+    return num > 0 ? num : NaN;
+  })
+  .refine(
+    (val) =>
+      val === null ||
+      (typeof val === "number" && !Number.isNaN(val) && val <= 1000000),
+    {
+      message: "Quantity must be a valid positive number.",
+    }
+  );
+
+export const quantitySchedulePhaseSchema = z.object({
+  quantityKg: z
+    .union([z.number(), z.string()])
+    .transform((v) => (typeof v === "number" ? v : Number(v)))
+    .refine((v) => Number.isFinite(v) && v > 0 && v <= 1000000, {
+      message: "Each schedule phase must have a positive monthly quantity (kg).",
+    }),
+  months: z
+    .union([z.number(), z.string()])
+    .transform((v) => (typeof v === "number" ? v : Number(v)))
+    .refine(
+      (v) =>
+        Number.isFinite(v) &&
+        Number.isInteger(v) &&
+        v >= 1 &&
+        v <= CONTRACT_TOTAL_MONTHS,
+      {
+        message: "Each schedule phase must have a whole number of months (1–12).",
+      }
+    ),
+});
+
 export const offerFormSchema = z
   .object({
     referenceCode: z
@@ -183,6 +226,13 @@ export const offerFormSchema = z
     fobExwPaymentTerms: z.string().max(300).optional().nullable(),
     quantityMinKg: optionalNonNegativeNumber,
     quantityMaxKg: optionalNonNegativeNumber,
+    trialQuantityKg: optionalPositiveNullableNumber,
+    monthlyQuantityKg: optionalPositiveNullableNumber,
+    quantitySchedule: z
+      .array(quantitySchedulePhaseSchema)
+      .max(12)
+      .optional()
+      .default([]),
     purityRange: z.string().max(80).optional().nullable().default(""),
     pricingBasis: z.string().max(160).optional().nullable().default(""),
     showPriceToBuyer: z.boolean().optional().default(false),
@@ -239,6 +289,19 @@ export const offerFormSchema = z
       });
     }
 
+    if (data.quantitySchedule.length > 0) {
+      const trialMonths = data.trialQuantityKg && data.trialQuantityKg > 0 ? 1 : 0;
+      const phaseMonths = data.quantitySchedule.reduce((s, p) => s + p.months, 0);
+      const totalMonths = trialMonths + phaseMonths;
+      if (totalMonths > CONTRACT_TOTAL_MONTHS) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["quantitySchedule"],
+          message: `Total delivery schedule months (${totalMonths}) cannot exceed ${CONTRACT_TOTAL_MONTHS} months${trialMonths ? " (including Month 1 Trial)" : ""}.`,
+        });
+      }
+    }
+
     if (data.status === "PUBLISHED") {
       for (const issue of getPublishValidationIssues(data)) {
         ctx.addIssue({
@@ -256,6 +319,8 @@ export function getPublishValidationIssues(offer: {
   sellerPhone?: string | null;
   sellerNotes?: string | null;
   termsAndConditions?: string | null;
+  trialQuantityKg?: number | null;
+  quantitySchedule?: QuantitySchedulePhase[] | null;
 }): Array<{ path: string; message: string }> {
   const issues: Array<{ path: string; message: string }> = [];
   if (sanitizeText(offer.sellerName, 180).length < 2) {
@@ -287,6 +352,18 @@ export function getPublishValidationIssues(offer: {
       path: "termsAndConditions",
       message: "Commercial Terms & Transaction Procedures is required to publish.",
     });
+  }
+  const phases = offer.quantitySchedule ?? [];
+  if (phases.length > 0) {
+    const trialMonths = offer.trialQuantityKg && offer.trialQuantityKg > 0 ? 1 : 0;
+    const phaseMonths = phases.reduce((s, p) => s + p.months, 0);
+    const totalMonths = trialMonths + phaseMonths;
+    if (totalMonths !== CONTRACT_TOTAL_MONTHS) {
+      issues.push({
+        path: "quantitySchedule",
+        message: `12-Month Delivery Schedule must total exactly ${CONTRACT_TOTAL_MONTHS} months${trialMonths ? " (Month 1 Trial + 11 months across phases)" : ""} — currently ${totalMonths} months.`,
+      });
+    }
   }
   return issues;
 }

@@ -26,6 +26,7 @@ import {
   OFFER_STATUSES,
   formatSwiftInstruments,
   getCifProcedureShortLabel,
+  getQuantityScheduleSummary,
 } from "@/lib/constants";
 import type { AdminSellerRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
@@ -708,6 +709,25 @@ export function AdminDashboard({
                             </span>
                           )}
                       </div>
+
+                      {(() => {
+                        const sched = getQuantityScheduleSummary({
+                          trialQuantityKg: offer.trialQuantityKg,
+                          monthlyQuantityKg: offer.monthlyQuantityKg,
+                          quantitySchedule: offer.quantitySchedule,
+                        });
+                        if (!sched.hasAnySchedule) return null;
+                        return (
+                          <div className="text-xs text-[#F5EDD8]/75">
+                            <strong className="text-[#C5A059]">
+                              12-Month Schedule:
+                            </strong>{" "}
+                            <span className="break-words">
+                              {sched.compactSummary}
+                            </span>
+                          </div>
+                        );
+                      })()}
 
                       {/* Internal confidential seller line */}
                       <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-950/20 px-3 py-1 text-xs text-amber-200/90">

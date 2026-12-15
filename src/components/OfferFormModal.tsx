@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { BookmarkPlus, Check, Loader2, Lock, Plus, Trash2, Users, X } from "lucide-react";
+import {
+  BookmarkPlus,
+  Check,
+  FileText,
+  Loader2,
+  Lock,
+  Plus,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from "lucide-react";
 import {
   CIF_PROCEDURES,
   CONTRACT_TOTAL_MONTHS,
@@ -151,6 +162,9 @@ export function OfferFormModal({
     offer?.documentation ?? []
   );
   const [customDocInput, setCustomDocInput] = useState("");
+  const [selectedProcedureFile, setSelectedProcedureFile] =
+    useState<File | null>(null);
+  const [removeProcedurePdf, setRemoveProcedurePdf] = useState(false);
   const [status, setStatus] = useState<string>(offer?.status ?? "DRAFT");
 
   const [saving, setSaving] = useState(false);
@@ -385,6 +399,7 @@ export function OfferFormModal({
       });
 
       const data = (await res.json()) as {
+        offer?: { id: string };
         error?: string;
         issues?: Array<{ message: string }>;
       };
@@ -395,6 +410,42 @@ export function OfferFormModal({
             : null;
         setError(issueMsg || data.error || "Failed to save offer.");
         return;
+      }
+
+      const savedOfferId = data.offer?.id ?? offer?.id;
+      if (savedOfferId) {
+        if (selectedProcedureFile) {
+          const fd = new FormData();
+          fd.append("file", selectedProcedureFile);
+          const uploadRes = await fetch(
+            `/api/admin/offers/${savedOfferId}/procedure-pdf`,
+            {
+              method: "POST",
+              body: fd,
+            }
+          );
+          if (!uploadRes.ok) {
+            const upData = (await uploadRes.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setError(
+              upData.error ||
+                "Offer saved, but uploading the procedure PDF failed. Please retry editing the offer."
+            );
+            return;
+          }
+        } else if (removeProcedurePdf && offer?.procedurePdfFilename) {
+          const delRes = await fetch(
+            `/api/admin/offers/${savedOfferId}/procedure-pdf`,
+            { method: "DELETE" }
+          );
+          if (!delRes.ok) {
+            setError(
+              "Offer saved, but removing the existing procedure PDF failed."
+            );
+            return;
+          }
+        }
       }
 
       onSaved();
@@ -1270,6 +1321,132 @@ export function OfferFormModal({
                 placeholder="Detail step-by-step assay, export, financial instrument, and settlement procedures..."
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               />
+            </div>
+
+            {/* Procedure PDF Attachment */}
+            <div className="rounded-xl border border-[#C5A059]/30 bg-[#081326]/75 p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="procedure-pdf-upload"
+                  className="font-label flex items-center gap-1.5 text-[10px] text-[#E6C888]"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  Procedure PDF to Follow (Optional Attachment)
+                </label>
+                <span className="text-[11px] text-[#F5EDD8]/55">
+                  PDF only &middot; Max 5 MB
+                </span>
+              </div>
+              <p className="mb-3 text-xs text-[#F5EDD8]/65">
+                Upload a procedure PDF for this offer. A clickable download link to this
+                procedure PDF will automatically appear inside the buyer&rsquo;s downloaded
+                Offer PDF and on the matched offer summary.
+              </p>
+
+              {/* Current uploaded PDF (when editing) */}
+              {offer?.procedurePdfFilename && !removeProcedurePdf && !selectedProcedureFile && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-950/25 px-3.5 py-2.5 text-xs">
+                  <div className="flex min-w-0 items-center gap-2 text-emerald-200">
+                    <FileText className="h-4 w-4 shrink-0 text-emerald-300" />
+                    <span className="truncate font-medium">
+                      {offer.procedurePdfFilename}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <a
+                      href={`/api/offers/${offer.id}/procedure-pdf?preview=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded border border-emerald-400/40 px-2.5 py-1 text-[11px] text-emerald-200 hover:border-emerald-300"
+                    >
+                      Preview PDF
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setRemoveProcedurePdf(true)}
+                      className="inline-flex items-center gap-1 rounded border border-red-500/40 bg-red-950/30 px-2.5 py-1 text-[11px] text-red-200 hover:border-red-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {removeProcedurePdf && !selectedProcedureFile && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-950/25 px-3.5 py-2 text-xs text-amber-200">
+                  <span>
+                    Existing procedure PDF will be removed when you save.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveProcedurePdf(false)}
+                    className="underline hover:text-[#FFD700]"
+                  >
+                    Undo
+                  </button>
+                </div>
+              )}
+
+              {/* Newly selected file ready to upload on save */}
+              {selectedProcedureFile && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/50 bg-[#C5A059]/15 px-3.5 py-2.5 text-xs">
+                  <div className="flex min-w-0 items-center gap-2 text-[#FFF7E4]">
+                    <FileText className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                    <span className="truncate font-medium">
+                      {selectedProcedureFile.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-[#E6C888]">
+                      ({(selectedProcedureFile.size / 1024).toFixed(0)} KB &middot; uploads on save)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProcedureFile(null)}
+                    className="rounded border border-[#C5A059]/40 px-2 py-0.5 text-[11px] text-[#E6C888] hover:border-[#D4AF37]"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+
+              <label
+                htmlFor="procedure-pdf-upload"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#C5A059]/55 bg-[#0A1628] px-4 py-2.5 text-xs font-medium text-[#E6C888] transition-colors hover:border-[#D4AF37] hover:bg-[#0E2240]"
+              >
+                <Upload className="h-3.5 w-3.5 text-[#D4AF37]" />
+                {selectedProcedureFile ||
+                (offer?.procedurePdfFilename && !removeProcedurePdf)
+                  ? "Replace Procedure PDF"
+                  : "Upload Procedure PDF"}
+                <input
+                  id="procedure-pdf-upload"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    if (
+                      file.type !== "application/pdf" &&
+                      !file.name.toLowerCase().endsWith(".pdf")
+                    ) {
+                      setError("Please select a valid PDF (.pdf) file.");
+                      e.target.value = "";
+                      return;
+                    }
+                    if (file.size > 5 * 1024 * 1024) {
+                      setError("Procedure PDF must be 5 MB or smaller.");
+                      e.target.value = "";
+                      return;
+                    }
+                    setError(null);
+                    setRemoveProcedurePdf(false);
+                    setSelectedProcedureFile(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             </div>
 
             <div>

@@ -633,6 +633,19 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 Download Offer PDF ({offer.referenceCode})
               </a>
 
+              {offer.procedurePdfFilename && (
+                <a
+                  id="download-procedure-pdf-btn"
+                  href={`/api/offers/${offer.id}/procedure-pdf`}
+                  className="btn-gold-outline flex w-full items-center justify-center gap-2.5 rounded-lg px-6 py-3.5 text-xs sm:text-sm"
+                >
+                  <FileCheck2 className="h-4 w-4 text-[#D4AF37]" />
+                  <span className="truncate">
+                    Download Procedure PDF ({offer.procedurePdfFilename})
+                  </span>
+                </a>
+              )}
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   id="request-quote-matched-btn"

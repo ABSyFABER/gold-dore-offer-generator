@@ -37,6 +37,7 @@ export interface OfferRow {
   description: string;
   termsAndConditions: string;
   documentation: string;
+  procedurePdfFilename?: string | null;
   status: string;
   createdAt: string | Date;
   updatedAt: string | Date;
@@ -65,6 +66,7 @@ export interface AdminOfferDTO extends MatchableOffer {
   description: string;
   termsAndConditions: string;
   documentation: string[];
+  procedurePdfFilename: string | null;
   createdAt: string;
   updatedAt: string;
   matchCount?: number;
@@ -100,6 +102,7 @@ export interface PublicOfferDTO {
   description: string;
   termsAndConditions: string;
   documentation: string[];
+  procedurePdfFilename: string | null;
 }
 
 function toIso(val: string | Date): string {
@@ -145,6 +148,9 @@ export function hydrateOffer(offer: OfferRow): AdminOfferDTO {
     description: offer.description,
     termsAndConditions: offer.termsAndConditions,
     documentation: safeJsonParseArray(offer.documentation),
+    procedurePdfFilename: offer.procedurePdfFilename
+      ? String(offer.procedurePdfFilename)
+      : null,
     status: offer.status,
     createdAt: toIso(offer.createdAt),
     updatedAt: toIso(offer.updatedAt),
@@ -187,5 +193,6 @@ export function toPublicOffer(offer: OfferRow | AdminOfferDTO): PublicOfferDTO {
     description: hydrated.description,
     termsAndConditions: hydrated.termsAndConditions,
     documentation: hydrated.documentation,
+    procedurePdfFilename: hydrated.procedurePdfFilename ?? null,
   };
 }

@@ -770,6 +770,26 @@ export function AdminDashboard({
                           )}
                         </div>
                       )}
+                      {offer.procedurePdfFilename && (
+                        <div className="max-w-full">
+                          <a
+                            href={`/api/offers/${offer.id}/procedure-pdf?preview=1`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={offer.procedurePdfFilename}
+                            className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-950/25 px-2.5 py-1.5 text-xs text-emerald-200 transition-colors hover:border-emerald-400 hover:text-emerald-100"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                            <strong className="shrink-0 text-emerald-300">
+                              Procedure PDF:
+                            </strong>
+                            <span className="min-w-0 truncate">
+                              {offer.procedurePdfFilename}
+                            </span>
+                            <ExternalLink className="h-3 w-3 shrink-0 text-emerald-300" />
+                          </a>
+                        </div>
+                      )}
                     </div>
 
                     {/* Right side: metrics & actions */}

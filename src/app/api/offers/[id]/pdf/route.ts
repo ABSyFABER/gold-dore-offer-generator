@@ -45,12 +45,18 @@ export async function GET(
 
     // Strict confidentiality: always convert through toPublicOffer before generating PDF
     const publicOffer = toPublicOffer(offer);
+    const requestOrigin = new URL(request.url).origin;
+    const procedurePdfUrl = publicOffer.procedurePdfFilename
+      ? `${requestOrigin}/api/offers/${offer.id}/procedure-pdf`
+      : null;
+
     const pdfBytes = await generateOfferPdf({
       offer: publicOffer,
       buyerCompany,
       buyerName,
       matchScore,
       bookingUrl: DEFAULT_BOOKING_URL,
+      procedurePdfUrl,
     });
 
     const safeFilename = `Gold-Dore-Offer-${offer.referenceCode.replace(/[^A-Za-z0-9_-]/g, "")}.pdf`;

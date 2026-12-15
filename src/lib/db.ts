@@ -410,6 +410,8 @@ export async function updateOfferStatus(
 export async function deleteOffer(id: string): Promise<void> {
   const db = getDb();
   await db.batch([
+    db.prepare('DELETE FROM "OfferProcedurePdfChunk" WHERE offerId = ?').bind(id),
+    db.prepare('DELETE FROM "OfferProcedurePdf" WHERE offerId = ?').bind(id),
     db.prepare('DELETE FROM "MatchScore" WHERE offerId = ?').bind(id),
     db
       .prepare('UPDATE "Lead" SET bestOfferId = NULL WHERE bestOfferId = ?')
@@ -814,4 +816,134 @@ export async function updateSeller(
 export async function deleteSeller(id: string): Promise<void> {
   const db = getDb();
   await db.prepare('DELETE FROM "Seller" WHERE id = ?').bind(id).run();
+}
+
+const PDF_CHUNK_RAW_BYTES = 180 * 1024; // Multiple of 3 -> 240 KB base64 per chunk, well below D1 1 MB param limit
+
+function encodeBytesToBase64(bytes: Uint8Array): string {
+  const step = 0x8000;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += step) {
+    const slice = bytes.subarray(i, Math.min(i + step, bytes.length));
+    let part = "";
+    for (let j = 0; j < slice.length; j++) {
+      part += String.fromCharCode(slice[j]);
+    }
+    binary += part;
+  }
+  return btoa(binary);
+}
+
+function decodeBase64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export async function saveOfferProcedurePdf(
+  offerId: string,
+  filename: string,
+  bytes: Uint8Array
+): Promise<{ filename: string; sizeBytes: number }> {
+  const db = getDb();
+  const now = new Date().toISOString();
+
+  const statements: D1PreparedStatementLike[] = [
+    db.prepare('DELETE FROM "OfferProcedurePdfChunk" WHERE offerId = ?').bind(offerId),
+    db
+      .prepare(
+        `INSERT INTO "OfferProcedurePdf" (offerId, filename, contentType, sizeBytes, updatedAt)
+         VALUES (?, ?, 'application/pdf', ?, ?)
+         ON CONFLICT(offerId) DO UPDATE SET
+           filename = excluded.filename,
+           contentType = excluded.contentType,
+           sizeBytes = excluded.sizeBytes,
+           updatedAt = excluded.updatedAt`
+      )
+      .bind(offerId, filename, bytes.byteLength, now),
+    db
+      .prepare(
+        'UPDATE "Offer" SET procedurePdfFilename = ?, updatedAt = ? WHERE id = ?'
+      )
+      .bind(filename, now, offerId),
+  ];
+
+  let chunkIndex = 0;
+  for (let offset = 0; offset < bytes.length; offset += PDF_CHUNK_RAW_BYTES) {
+    const slice = bytes.subarray(
+      offset,
+      Math.min(offset + PDF_CHUNK_RAW_BYTES, bytes.length)
+    );
+    const chunkBase64 = encodeBytesToBase64(slice);
+    statements.push(
+      db
+        .prepare(
+          'INSERT INTO "OfferProcedurePdfChunk" (offerId, chunkIndex, data) VALUES (?, ?, ?)'
+        )
+        .bind(offerId, chunkIndex, chunkBase64)
+    );
+    chunkIndex += 1;
+  }
+
+  await db.batch(statements);
+  return { filename, sizeBytes: bytes.byteLength };
+}
+
+export async function getOfferProcedurePdf(offerId: string): Promise<{
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  bytes: Uint8Array;
+} | null> {
+  const db = getDb();
+  const meta = await db
+    .prepare(
+      'SELECT filename, contentType, sizeBytes FROM "OfferProcedurePdf" WHERE offerId = ?'
+    )
+    .bind(offerId)
+    .first<Record<string, unknown>>();
+
+  if (!meta) return null;
+
+  const { results } = await db
+    .prepare(
+      'SELECT data FROM "OfferProcedurePdfChunk" WHERE offerId = ? ORDER BY chunkIndex ASC'
+    )
+    .bind(offerId)
+    .all<{ data: string }>();
+
+  if (!results || results.length === 0) return null;
+
+  const decodedChunks = results.map((r) => decodeBase64ToBytes(String(r.data)));
+  const totalLen = decodedChunks.reduce((sum, arr) => sum + arr.byteLength, 0);
+  const combined = new Uint8Array(totalLen);
+  let pos = 0;
+  for (const chunk of decodedChunks) {
+    combined.set(chunk, pos);
+    pos += chunk.byteLength;
+  }
+
+  return {
+    filename: String(meta.filename),
+    contentType: String(meta.contentType || "application/pdf"),
+    sizeBytes: Number(meta.sizeBytes || totalLen),
+    bytes: combined,
+  };
+}
+
+export async function deleteOfferProcedurePdf(offerId: string): Promise<void> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM "OfferProcedurePdfChunk" WHERE offerId = ?').bind(offerId),
+    db.prepare('DELETE FROM "OfferProcedurePdf" WHERE offerId = ?').bind(offerId),
+    db
+      .prepare(
+        'UPDATE "Offer" SET procedurePdfFilename = NULL, updatedAt = ? WHERE id = ?'
+      )
+      .bind(now, offerId),
+  ]);
 }

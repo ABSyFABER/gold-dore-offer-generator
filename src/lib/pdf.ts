@@ -46,6 +46,7 @@ export interface PdfGenerationContext {
   buyerName?: string | null;
   matchScore?: number | null;
   bookingUrl?: string;
+  procedurePdfUrl?: string | null;
 }
 
 /**
@@ -765,6 +766,104 @@ export async function generateOfferPdf(
     }
   }
   cursorY -= 9;
+
+  // ---------------- ATTACHED PROCEDURE PDF DOWNLOAD LINK ----------------
+  if (ctx.procedurePdfUrl && offer.procedurePdfFilename) {
+    const procUrl = ctx.procedurePdfUrl;
+    const procFilenameSafe = toPdfSafeText(offer.procedurePdfFilename);
+    const introText = toPdfSafeText(
+      `A dedicated procedure document ("${procFilenameSafe}") has been attached to this offer. Click the button or link below to download the full step-by-step procedure to follow:`
+    );
+    const introLines = wrapText(introText, sansRegular, 8.4, CONTENT_WIDTH - 28);
+    const urlDisplay = toPdfSafeText(procUrl);
+    const urlFontSize =
+      sansRegular.widthOfTextAtSize(urlDisplay, 7.6) > CONTENT_WIDTH - 28
+        ? 6.6
+        : 7.6;
+
+    const procBoxH = 22 + introLines.length * 11 + 26 + 16;
+    ensureSpace(procBoxH + 10);
+
+    const procBoxBottomY = cursorY - procBoxH;
+    currentPage.drawRectangle({
+      x: MARGIN_X,
+      y: procBoxBottomY,
+      width: CONTENT_WIDTH,
+      height: procBoxH,
+      color: CARD_BG,
+      borderColor: GOLD_PRIMARY,
+      borderWidth: 1,
+    });
+    currentPage.drawRectangle({
+      x: MARGIN_X,
+      y: procBoxBottomY,
+      width: 3.5,
+      height: procBoxH,
+      color: GOLD_ACCENT,
+    });
+
+    currentPage.drawText("PROCEDURE TO FOLLOW -- ATTACHED PROCEDURE PDF", {
+      x: MARGIN_X + 14,
+      y: cursorY - 15,
+      size: 8.2,
+      font: sansBold,
+      color: GOLD_PRIMARY,
+    });
+
+    let lineY = cursorY - 28;
+    for (const line of introLines) {
+      currentPage.drawText(line, {
+        x: MARGIN_X + 14,
+        y: lineY,
+        size: 8.4,
+        font: sansRegular,
+        color: INK_BODY,
+      });
+      lineY -= 11;
+    }
+
+    // Clickable navy/gold download button pill
+    const btnLabel = `DOWNLOAD PROCEDURE PDF (${procFilenameSafe.slice(0, 42)}${procFilenameSafe.length > 42 ? "..." : ""})`;
+    const btnTextW = sansBold.widthOfTextAtSize(btnLabel, 8.3);
+    const btnW = Math.min(CONTENT_WIDTH - 28, btnTextW + 20);
+    const btnX = MARGIN_X + 14;
+    const btnY = procBoxBottomY + 20;
+
+    currentPage.drawRectangle({
+      x: btnX,
+      y: btnY,
+      width: btnW,
+      height: 18,
+      color: NAVY_900,
+      borderColor: GOLD_PRIMARY,
+      borderWidth: 0.8,
+    });
+    currentPage.drawText(btnLabel, {
+      x: btnX + 10,
+      y: btnY + 5.8,
+      size: 8.3,
+      font: sansBold,
+      color: GOLD_LIGHT,
+    });
+    addClickableLink(pdfDoc, currentPage, btnX, btnY, btnW, 18, procUrl);
+
+    // Clickable direct URL printed beneath the button
+    const urlY = procBoxBottomY + 6.5;
+    currentPage.drawText(urlDisplay, {
+      x: MARGIN_X + 14,
+      y: urlY,
+      size: urlFontSize,
+      font: sansRegular,
+      color: NAVY_800,
+    });
+    const urlW = Math.min(
+      CONTENT_WIDTH - 28,
+      sansRegular.widthOfTextAtSize(urlDisplay, urlFontSize)
+    );
+    addClickableLink(pdfDoc, currentPage, MARGIN_X + 14, urlY - 2, urlW, 11, procUrl);
+
+    cursorY = procBoxBottomY - 10;
+  }
 
   // ---------------- CLOSING CALL-TO-ACTION BLOCK ----------------
   const ctaHeight = 72;

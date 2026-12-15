@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import {
   evaluateBuyerRequirements,
   scoreOffer,
@@ -369,6 +370,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       description: "Verified Ghanaian gold doré lot.",
       termsAndConditions: "Standard FCA Dubai terms.",
       documentation: ["Certificate of Origin", "Export Permit"],
+      procedurePdfFilename: null,
       createdAt: "2026-12-01T00:00:00.000Z",
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
@@ -381,7 +383,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(JSON.stringify(pub)).not.toContain("secret@exporter.gh");
   });
 
-  it("generates a valid A4 PDF buffer with zero seller identity leakage", async () => {
+  it("generates a valid A4 PDF buffer with zero seller identity leakage and clickable procedure PDF link", async () => {
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
       swiftInstruments: [],
@@ -405,14 +407,18 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       description: "High-purity African Gold Doré consignment.",
       termsAndConditions: "1. Refinery assay.\n2. MT103 wire settlement.",
       documentation: ["Certificate of Origin", "Independent Assay Report"],
+      procedurePdfFilename: "Ghana_10_90_Procedure.pdf",
       createdAt: "2026-12-01T00:00:00.000Z",
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
 
+    const procUrl =
+      "https://gold-dore-offer-generator.buildandprotect.workers.dev/api/offers/offer-1/procedure-pdf";
     const pdfBytes = await generateOfferPdf({
       offer: toPublicOffer(adminOffer),
       buyerCompany: "Helvetia Bullion AG",
       matchScore: 100,
+      procedurePdfUrl: procUrl,
     });
 
     const header = Buffer.from(pdfBytes.slice(0, 5)).toString("ascii");
@@ -421,6 +427,28 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     const fullText = Buffer.from(pdfBytes).toString("latin1");
     expect(fullText).not.toContain("CONFIDENTIAL_SELLER_XYZ");
     expect(fullText).not.toContain("hidden@seller.ug");
+
+    // Parse generated PDF to verify clickable URI link annotation for procedure PDF
+    const loadedPdf = await PDFDocument.load(pdfBytes);
+    const uris: string[] = [];
+    for (const page of loadedPdf.getPages()) {
+      const annots = page.node.lookup(PDFName.of("Annots"));
+      if (annots instanceof PDFArray) {
+        for (let i = 0; i < annots.size(); i++) {
+          const annot = loadedPdf.context.lookup(annots.get(i));
+          if (annot instanceof PDFDict) {
+            const action = annot.lookup(PDFName.of("A"));
+            if (action instanceof PDFDict) {
+              const uri = action.lookup(PDFName.of("URI"));
+              if (uri instanceof PDFString) {
+                uris.push(uri.decodeText());
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(uris).toContain(procUrl);
   });
 
   it("sanitizes HTML tags and validates conditional wizard rules", () => {

@@ -144,6 +144,8 @@ export function AdminDashboard({
 
   const stats = useMemo(() => {
     const published = offers.filter((o) => o.status === "PUBLISHED").length;
+    const draft = offers.filter((o) => o.status === "DRAFT").length;
+    const archived = offers.filter((o) => o.status === "ARCHIVED").length;
     const totalLeads = leads.length;
     const unmatchedLeads = leads.filter((l) => l.isUnmatched).length;
     const leadsWithRequests = leads.filter(
@@ -154,6 +156,8 @@ export function AdminDashboard({
       totalLeads > 0 ? Math.round((matchedLeads / totalLeads) * 100) : 0;
     return {
       published,
+      draft,
+      archived,
       totalOffers: offers.length,
       totalLeads,
       unmatchedLeads,
@@ -424,9 +428,21 @@ export function AdminDashboard({
       {/* KPI Strip */}
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
-          label="Published Offers"
-          value={String(stats.published)}
-          sub={`${stats.totalOffers} total in registry`}
+          label={
+            statusFilter === "PUBLISHED"
+              ? "Published Offers"
+              : statusFilter === "DRAFT"
+                ? "Draft Offers"
+                : statusFilter === "ARCHIVED"
+                  ? "Archived Offers"
+                  : "Total Offers"
+          }
+          value={String(filteredOffers.length)}
+          sub={
+            statusFilter === "ALL" && !offerQuery.trim()
+              ? `${stats.published} Published · ${stats.draft} Draft · ${stats.archived} Archived`
+              : `${stats.totalOffers} total · ${stats.published} Pub · ${stats.draft} Draft · ${stats.archived} Arch`
+          }
         />
         <StatCard
           label="Buyer Leads"
@@ -460,7 +476,9 @@ export function AdminDashboard({
             }`}
           >
             <Layers className="h-4 w-4 text-[#D4AF37]" />
-            Offers ({offers.length})
+            {statusFilter === "ALL" && !offerQuery.trim()
+              ? `Offers (${stats.totalOffers})`
+              : `Offers (${filteredOffers.length} / ${stats.totalOffers})`}
           </button>
           <button
             id="tab-sellers"
@@ -556,21 +574,59 @@ export function AdminDashboard({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {["ALL", ...OFFER_STATUSES].map((st) => (
+              {(
+                [
+                  { id: "ALL", label: "ALL", count: stats.totalOffers },
+                  {
+                    id: "PUBLISHED",
+                    label: "PUBLISHED",
+                    count: stats.published,
+                  },
+                  { id: "DRAFT", label: "DRAFT", count: stats.draft },
+                  { id: "ARCHIVED", label: "ARCHIVED", count: stats.archived },
+                ] as const
+              ).map((st) => (
                 <button
-                  key={st}
+                  key={st.id}
                   type="button"
-                  onClick={() => setStatusFilter(st)}
+                  onClick={() => setStatusFilter(st.id)}
                   className={`rounded-md border px-3 py-1.5 font-label text-[10px] transition-colors ${
-                    statusFilter === st
+                    statusFilter === st.id
                       ? "border-[#D4AF37] bg-[#C5A059]/25 text-[#FFF7E4]"
                       : "border-[#C5A059]/25 bg-[#0A192F] text-[#F5EDD8]/70 hover:border-[#C5A059]/60"
                   }`}
                 >
-                  {st}
+                  {st.label} ({st.count})
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Live Offer Count Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#C5A059]/25 bg-[#081326]/75 px-4 py-2.5 text-xs text-[#F5EDD8]/80">
+            <p>
+              Showing{" "}
+              <strong className="text-[#E6C888]">
+                {filteredOffers.length}{" "}
+                {statusFilter === "ALL"
+                  ? filteredOffers.length === 1
+                    ? "offer"
+                    : "offers"
+                  : `${statusFilter.toLowerCase()} ${
+                      filteredOffers.length === 1 ? "offer" : "offers"
+                    }`}
+              </strong>
+              {offerQuery.trim() ? ` matching "${offerQuery.trim()}"` : ""}
+            </p>
+            <p className="text-[#F5EDD8]/70">
+              <strong className="text-[#E6C888]">
+                Total Offers: {stats.totalOffers}
+              </strong>{" "}
+              <span className="text-[#F5EDD8]/55">
+                ({stats.published} Published &middot; {stats.draft} Draft
+                &middot; {stats.archived} Archived)
+              </span>
+            </p>
           </div>
 
           <div className="space-y-3.5">

@@ -23,7 +23,7 @@ const inter = Inter({
   display: "swap",
 });
 
-const SHARE_IMAGE_URL = "/logos/gold-offer-generator-share.jpg";
+const SHARE_IMAGE_URL = "/logos/gold-offer-generator-share.jpg?v=2";
 
 export const viewport: Viewport = {
   themeColor: "#0A1628",
@@ -57,12 +57,12 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/icon.png?v=3", type: "image/png", sizes: "192x192" },
-      { url: "/favicon.ico?v=3", sizes: "any" },
+      { url: "/icon.png?v=4", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=4", sizes: "any" },
     ],
-    shortcut: "/favicon.ico?v=3",
+    shortcut: "/favicon.ico?v=4",
     apple: [
-      { url: "/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {

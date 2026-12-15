@@ -20,7 +20,7 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#0A192F] p-0.5 shadow-[0_0_18px_rgba(212,175,55,0.2)] transition-colors group-hover:border-[#FFD700] sm:h-13 sm:w-13">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logos/gold-offer-generator-share.jpg"
+              src="/logos/gold-offer-generator-share.jpg?v=2"
               alt="Gold Offer Generator Logo"
               className="h-full w-full rounded-full object-cover"
             />

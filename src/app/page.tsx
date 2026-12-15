@@ -37,7 +37,7 @@ export default async function HomePage() {
               <div className="h-36 w-36 overflow-hidden rounded-full border-2 border-[#D4AF37]/80 bg-[#0A192F] p-1 shadow-[0_0_50px_rgba(212,175,55,0.28)] sm:h-44 sm:w-44">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logos/gold-offer-generator-share.jpg"
+                  src="/logos/gold-offer-generator-share.jpg?v=2"
                   alt="Gold Offer Generator"
                   className="h-full w-full rounded-full object-cover"
                 />

@@ -15,7 +15,10 @@ import {
   getIncotermLabel,
   getQuantityScheduleSummary,
 } from "./constants";
-import type { PublicOfferDTO } from "./offers";
+import {
+  normalizePublicTaskforceLink,
+  type PublicOfferDTO,
+} from "./offers";
 import { FABER_LOGO_BASE64, TASKFORCE_LOGO_BASE64 } from "./pdfLogos";
 
 const A4_WIDTH = 595.28;
@@ -47,6 +50,7 @@ export interface PdfGenerationContext {
   matchScore?: number | null;
   bookingUrl?: string;
   procedurePdfUrl?: string | null;
+  taskforceLinkUrl?: string | null;
 }
 
 /**
@@ -863,6 +867,122 @@ export async function generateOfferPdf(
     addClickableLink(pdfDoc, currentPage, MARGIN_X + 14, urlY - 2, urlW, 11, procUrl);
 
     cursorY = procBoxBottomY - 10;
+  }
+
+  // ---------------- GOLD PROCESSING TASKFORCE CHANNEL OFFER LINK ----------------
+  const taskforceUrl = normalizePublicTaskforceLink(
+    ctx.taskforceLinkUrl ?? offer.taskforceLink
+  );
+  if (taskforceUrl) {
+    const introText = toPdfSafeText(
+      "View this offer directly in the Gold Processing Taskforce Channel by clicking the button or link below:"
+    );
+    const introLines = wrapText(introText, sansRegular, 8.4, CONTENT_WIDTH - 28);
+    const urlDisplay = toPdfSafeText(taskforceUrl);
+    const urlFontSize =
+      sansRegular.widthOfTextAtSize(urlDisplay, 7.6) > CONTENT_WIDTH - 28
+        ? 6.6
+        : 7.6;
+    const urlLines = wrapText(
+      urlDisplay,
+      sansRegular,
+      urlFontSize,
+      CONTENT_WIDTH - 28
+    );
+
+    const tfBoxH = 52 + introLines.length * 11 + urlLines.length * 10;
+    ensureSpace(tfBoxH + 10);
+
+    const tfBoxBottomY = cursorY - tfBoxH;
+    currentPage.drawRectangle({
+      x: MARGIN_X,
+      y: tfBoxBottomY,
+      width: CONTENT_WIDTH,
+      height: tfBoxH,
+      color: CARD_BG,
+      borderColor: GOLD_PRIMARY,
+      borderWidth: 1,
+    });
+    currentPage.drawRectangle({
+      x: MARGIN_X,
+      y: tfBoxBottomY,
+      width: 3.5,
+      height: tfBoxH,
+      color: GOLD_ACCENT,
+    });
+
+    currentPage.drawText("GOLD PROCESSING TASKFORCE CHANNEL -- OFFER LINK", {
+      x: MARGIN_X + 14,
+      y: cursorY - 15,
+      size: 8.2,
+      font: sansBold,
+      color: GOLD_PRIMARY,
+    });
+
+    let lineY = cursorY - 28;
+    for (const line of introLines) {
+      currentPage.drawText(line, {
+        x: MARGIN_X + 14,
+        y: lineY,
+        size: 8.4,
+        font: sansRegular,
+        color: INK_BODY,
+      });
+      lineY -= 11;
+    }
+
+    // Clickable navy/gold button pill
+    const btnLabel = "OPEN OFFER IN GOLD PROCESSING TASKFORCE CHANNEL";
+    const btnTextW = sansBold.widthOfTextAtSize(btnLabel, 8.3);
+    const btnW = Math.min(CONTENT_WIDTH - 28, btnTextW + 20);
+    const btnX = MARGIN_X + 14;
+    const btnY = lineY - 14;
+
+    currentPage.drawRectangle({
+      x: btnX,
+      y: btnY,
+      width: btnW,
+      height: 18,
+      color: NAVY_900,
+      borderColor: GOLD_PRIMARY,
+      borderWidth: 0.8,
+    });
+    currentPage.drawText(btnLabel, {
+      x: btnX + 10,
+      y: btnY + 5.8,
+      size: 8.3,
+      font: sansBold,
+      color: GOLD_LIGHT,
+    });
+    addClickableLink(pdfDoc, currentPage, btnX, btnY, btnW, 18, taskforceUrl);
+
+    // Clickable direct URL printed beneath the button
+    let urlY = btnY - 11.5;
+    for (const uLine of urlLines) {
+      currentPage.drawText(uLine, {
+        x: MARGIN_X + 14,
+        y: urlY,
+        size: urlFontSize,
+        font: sansRegular,
+        color: NAVY_800,
+      });
+      const lineW = Math.min(
+        CONTENT_WIDTH - 28,
+        sansRegular.widthOfTextAtSize(uLine, urlFontSize)
+      );
+      addClickableLink(
+        pdfDoc,
+        currentPage,
+        MARGIN_X + 14,
+        urlY - 2,
+        lineW,
+        10.5,
+        taskforceUrl
+      );
+      urlY -= 10;
+    }
+
+    cursorY = tfBoxBottomY - 10;
   }
 
   // ---------------- CLOSING CALL-TO-ACTION BLOCK ----------------

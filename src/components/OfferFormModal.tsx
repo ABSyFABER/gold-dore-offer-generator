@@ -124,7 +124,7 @@ export function OfferFormModal({
     offer?.showPriceToBuyer ?? false
   );
 
-  // Offer-specific Internal Taskforce Channel link (stored in sellerNotes DB column; admin only)
+  // Offer-specific Gold Processing Taskforce Channel link (stored in sellerNotes DB column; shown on buyer PDF)
   const [sellerNotes, setSellerNotes] = useState(offer?.sellerNotes ?? "");
 
   // Confidential seller identity (initialized from offer when editing, or preselectedSeller when creating)
@@ -606,7 +606,7 @@ export function OfferFormModal({
             </div>
           </div>
 
-          {/* Offer-Specific Internal Taskforce Channel Link */}
+          {/* Offer-Specific Gold Processing Taskforce Channel Link */}
           <div className="rounded-xl border border-[#C5A059]/30 bg-[#081326]/75 p-4">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <label
@@ -614,11 +614,10 @@ export function OfferFormModal({
                 className="flex items-center gap-1.5 text-xs font-medium text-[#E6C888]"
               >
                 <Link2 className="h-3.5 w-3.5 text-[#D4AF37]" />
-                Internal Taskforce Link {isPublishing ? "*" : ""}
+                Taskforce Link {isPublishing ? "*" : ""}
               </label>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#F5EDD8]/60">
-                <Lock className="h-3 w-3 text-[#C5A059]" />
-                Offer-specific &middot; Admin only
+              <span className="text-[11px] text-[#F5EDD8]/60">
+                Offer-specific &middot; Shown on buyer PDF
               </span>
             </div>
             <input
@@ -627,12 +626,12 @@ export function OfferFormModal({
               required={isPublishing}
               value={sellerNotes}
               onChange={(e) => setSellerNotes(e.target.value)}
-              placeholder="WhatsApp Gold Processing Taskforce Channel link to this offer..."
+              placeholder="https://whatsapp.com/channel/..."
               className="faber-input w-full px-3.5 py-2.5 text-sm"
             />
             <p className="mt-1.5 text-[11px] text-[#F5EDD8]/55">
-              Direct link to this offer in the Gold Processing Taskforce Channel
-              (never exposed in buyer UI or PDF).
+              Direct link to this offer in the Gold Processing Taskforce Channel.
+              Included as a clickable link on the buyer&rsquo;s Offer PDF.
             </p>
           </div>
 

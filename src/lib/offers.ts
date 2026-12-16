@@ -103,6 +103,31 @@ export interface PublicOfferDTO {
   termsAndConditions: string;
   documentation: string[];
   procedurePdfFilename: string | null;
+  taskforceLink: string | null;
+}
+
+/**
+ * Normalizes an offer's Gold Processing Taskforce Channel link for buyer-facing PDFs.
+ * Only exposes valid web URLs (http(s):// or WhatsApp/Telegram channel URLs);
+ * legacy non-URL internal notes are never exposed to buyers.
+ */
+export function normalizePublicTaskforceLink(
+  value: string | null | undefined
+): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\/\S+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (
+    /^(?:www\.)?(?:whatsapp\.com|chat\.whatsapp\.com|wa\.me|t\.me)\/\S+$/i.test(
+      trimmed
+    )
+  ) {
+    return `https://${trimmed}`;
+  }
+  return null;
 }
 
 function toIso(val: string | Date): string {
@@ -194,5 +219,6 @@ export function toPublicOffer(offer: OfferRow | AdminOfferDTO): PublicOfferDTO {
     termsAndConditions: hydrated.termsAndConditions,
     documentation: hydrated.documentation,
     procedurePdfFilename: hydrated.procedurePdfFilename ?? null,
+    taskforceLink: normalizePublicTaskforceLink(hydrated.sellerNotes),
   };
 }

@@ -344,7 +344,7 @@ export function getPublishValidationIssues(offer: {
   if (sanitizeText(offer.sellerNotes, 1000).length < 3) {
     issues.push({
       path: "sellerNotes",
-      message: "Internal Taskforce Link is required to publish.",
+      message: "Taskforce Link is required to publish.",
     });
   }
   if (sanitizeText(offer.termsAndConditions, 5000).length < 5) {

@@ -336,7 +336,7 @@ export function AdminDashboard({
       "SellerContact",
       "SellerPhone",
       "SellerEmail",
-      "InternalTaskforceLink (CONFIDENTIAL)",
+      "TaskforceLink",
       "MatchCount",
       "LeadCount",
     ];

@@ -12,7 +12,11 @@ import {
   getCifProcedureLabel,
   getQuantityScheduleSummary,
 } from "./constants";
-import { toPublicOffer, type AdminOfferDTO } from "./offers";
+import {
+  normalizePublicTaskforceLink,
+  toPublicOffer,
+  type AdminOfferDTO,
+} from "./offers";
 import { generateOfferPdf } from "./pdf";
 import {
   buyerSubmissionSchema,
@@ -378,12 +382,31 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     const pub = toPublicOffer(adminOffer);
     expect(pub.pricingBasis).toBeNull();
     expect(pub.whitelistedSellerName).toBeNull();
+    expect(pub.taskforceLink).toBeNull();
     expect(JSON.stringify(pub)).not.toContain("TOP SECRET EXPORTER");
     expect(JSON.stringify(pub)).not.toContain("+233 55 999 8888");
     expect(JSON.stringify(pub)).not.toContain("secret@exporter.gh");
+    expect(JSON.stringify(pub)).not.toContain("Private WhatsApp contact");
+
+    expect(
+      normalizePublicTaskforceLink(
+        "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/101"
+      )
+    ).toBe("https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/101");
+    expect(
+      normalizePublicTaskforceLink(
+        "whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/102"
+      )
+    ).toBe("https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/102");
+    expect(normalizePublicTaskforceLink("javascript:alert(1)")).toBeNull();
+    expect(
+      normalizePublicTaskforceLink("Internal non-URL note #118")
+    ).toBeNull();
   });
 
-  it("generates a valid A4 PDF buffer with zero seller identity leakage and clickable procedure PDF link", async () => {
+  it("generates a valid A4 PDF buffer with zero seller identity leakage and clickable procedure PDF + Taskforce links", async () => {
+    const taskforceUrl =
+      "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k/101";
     const adminOffer: AdminOfferDTO = {
       ...makeOffer(),
       swiftInstruments: [],
@@ -402,7 +425,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       sellerPhone: "+256 77 123 4567",
       sellerEmail: "hidden@seller.ug",
       sellerAddress: "Vault 9",
-      sellerNotes: "Internal note",
+      sellerNotes: taskforceUrl,
       publishSellerName: false,
       description: "High-purity African Gold Doré consignment.",
       termsAndConditions: "1. Refinery assay.\n2. MT103 wire settlement.",
@@ -414,8 +437,11 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
 
     const procUrl =
       "https://gold-dore-offer-generator.buildandprotect.workers.dev/api/offers/offer-1/procedure-pdf";
+    const publicOffer = toPublicOffer(adminOffer);
+    expect(publicOffer.taskforceLink).toBe(taskforceUrl);
+
     const pdfBytes = await generateOfferPdf({
-      offer: toPublicOffer(adminOffer),
+      offer: publicOffer,
       buyerCompany: "Helvetia Bullion AG",
       matchScore: 100,
       procedurePdfUrl: procUrl,
@@ -428,7 +454,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
     expect(fullText).not.toContain("CONFIDENTIAL_SELLER_XYZ");
     expect(fullText).not.toContain("hidden@seller.ug");
 
-    // Parse generated PDF to verify clickable URI link annotation for procedure PDF
+    // Parse generated PDF to verify clickable URI link annotations for procedure PDF and Taskforce link
     const loadedPdf = await PDFDocument.load(pdfBytes);
     const uris: string[] = [];
     for (const page of loadedPdf.getPages()) {
@@ -449,6 +475,7 @@ describe("Confidentiality, Sanitization & PDF Generation", () => {
       }
     }
     expect(uris).toContain(procUrl);
+    expect(uris).toContain(taskforceUrl);
   });
 
   it("sanitizes HTML tags and validates conditional wizard rules", () => {

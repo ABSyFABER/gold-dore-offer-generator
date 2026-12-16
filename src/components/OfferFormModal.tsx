@@ -5,6 +5,7 @@ import {
   BookmarkPlus,
   Check,
   FileText,
+  Link2,
   Loader2,
   Lock,
   Plus,
@@ -123,6 +124,9 @@ export function OfferFormModal({
     offer?.showPriceToBuyer ?? false
   );
 
+  // Offer-specific Internal Taskforce Channel link (stored in sellerNotes DB column; admin only)
+  const [sellerNotes, setSellerNotes] = useState(offer?.sellerNotes ?? "");
+
   // Confidential seller identity (initialized from offer when editing, or preselectedSeller when creating)
   const initialSeller = offer ? null : preselectedSeller;
   const [selectedSellerId, setSelectedSellerId] = useState<string>(
@@ -143,14 +147,13 @@ export function OfferFormModal({
   const [sellerAddress, setSellerAddress] = useState(
     offer?.sellerAddress ?? initialSeller?.sellerAddress ?? ""
   );
-  const [sellerNotes, setSellerNotes] = useState(offer?.sellerNotes ?? "");
   const [publishSellerName, setPublishSellerName] = useState(
     offer?.publishSellerName ?? initialSeller?.publishSellerName ?? false
   );
   const [savingPortfolio, setSavingPortfolio] = useState(false);
   const [portfolioNotice, setPortfolioNotice] = useState<string | null>(
     initialSeller
-      ? `Auto-filled from seller portfolio "${initialSeller.sellerName}". Enter the offer-specific Internal Taskforce Link below.`
+      ? `Auto-filled seller details from "${initialSeller.sellerName}".`
       : null
   );
 
@@ -188,7 +191,7 @@ export function OfferFormModal({
     setSellerAddress(chosen.sellerAddress ?? "");
     setPublishSellerName(chosen.publishSellerName);
     setPortfolioNotice(
-      `Auto-filled seller details from "${chosen.sellerName}". Enter the offer-specific Internal Taskforce Link below.`
+      `Auto-filled seller details from "${chosen.sellerName}". You can adjust any seller field below for this offer.`
     );
   };
 
@@ -601,6 +604,36 @@ export function OfferFormModal({
                 className="faber-input w-full px-3.5 py-2.5 text-sm"
               />
             </div>
+          </div>
+
+          {/* Offer-Specific Internal Taskforce Channel Link */}
+          <div className="rounded-xl border border-[#C5A059]/30 bg-[#081326]/75 p-4">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="offer-taskforce-link"
+                className="flex items-center gap-1.5 text-xs font-medium text-[#E6C888]"
+              >
+                <Link2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+                Internal Taskforce Link {isPublishing ? "*" : ""}
+              </label>
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#F5EDD8]/60">
+                <Lock className="h-3 w-3 text-[#C5A059]" />
+                Offer-specific &middot; Admin only
+              </span>
+            </div>
+            <input
+              id="offer-taskforce-link"
+              type="text"
+              required={isPublishing}
+              value={sellerNotes}
+              onChange={(e) => setSellerNotes(e.target.value)}
+              placeholder="WhatsApp Gold Processing Taskforce Channel link to this offer..."
+              className="faber-input w-full px-3.5 py-2.5 text-sm"
+            />
+            <p className="mt-1.5 text-[11px] text-[#F5EDD8]/55">
+              Direct link to this offer in the Gold Processing Taskforce Channel
+              (never exposed in buyer UI or PDF).
+            </p>
           </div>
 
           {/* Supported Incoterms & Conditional Sections */}
@@ -1254,7 +1287,7 @@ export function OfferFormModal({
                   className="faber-input w-full px-3.5 py-2 text-sm"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs text-[#F5EDD8]/80">
                   Seller Address / Vault Location
                 </label>
@@ -1263,19 +1296,6 @@ export function OfferFormModal({
                   value={sellerAddress}
                   onChange={(e) => setSellerAddress(e.target.value)}
                   placeholder="City, region, licensed vault address..."
-                  className="faber-input w-full px-3.5 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-[#F5EDD8]/80">
-                  Internal Taskforce Link {isPublishing ? "*" : ""}
-                </label>
-                <input
-                  type="text"
-                  required={isPublishing}
-                  value={sellerNotes}
-                  onChange={(e) => setSellerNotes(e.target.value)}
-                  placeholder="WhatsApp Taskforce post link or channel reference..."
                   className="faber-input w-full px-3.5 py-2 text-sm"
                 />
               </div>

@@ -7,6 +7,7 @@ import { createLeadWithScores, listPublishedOffers } from "@/lib/db";
 import { evaluateBuyerRequirements } from "@/lib/matching";
 import { notifyUnmatchedLead } from "@/lib/notifications";
 import { toPublicOffer } from "@/lib/offers";
+import { getAuthenticatedUserId } from "@/lib/userAuth";
 import {
   buyerSubmissionSchema,
   sanitizeOptionalText,
@@ -79,7 +80,10 @@ export async function POST(request: NextRequest) {
       buyerPhone: sanitizeText(data.buyerPhone, 40),
     };
 
-    const hydratedOffers = await listPublishedOffers();
+    const [hydratedOffers, authenticatedUserId] = await Promise.all([
+      listPublishedOffers(),
+      getAuthenticatedUserId().catch(() => null),
+    ]);
     const evaluation = evaluateBuyerRequirements(sanitized, hydratedOffers);
 
     const bestOfferId = evaluation.bestMatch?.offer.id ?? null;
@@ -88,6 +92,7 @@ export async function POST(request: NextRequest) {
     const lead = await createLeadWithScores(
       {
         ...sanitized,
+        userAccountId: authenticatedUserId,
         destination: sanitized.destination ?? "N/A",
         bestMatchScore: evaluation.bestScore,
         isUnmatched,

@@ -479,3 +479,196 @@ export async function sendTailoredOfferNotification(
   const message = buildTailoredOfferEmail(input);
   return sendResendEmail(message, config);
 }
+
+export interface AccountVerificationEmailInput {
+  recipientName: string;
+  recipientEmail: string;
+  verificationUrl: string;
+}
+
+export function buildAccountVerificationEmail(
+  input: AccountVerificationEmailInput
+): RenderedEmailMessage {
+  const subject = "Confirm your Gold Offer Generator account";
+  const intro = `Hello ${input.recipientName}, thank you for creating an account with the Gold Doré Offer Generator (A-B-Sy FABER Consulting). Please confirm your email address to activate automatic notifications whenever new published offers match your unmatched requirements or saved alert preferences.`;
+  const footerNote =
+    "This confirmation link expires in 24 hours. If you did not create this account, you can safely ignore this email.";
+
+  const rows: Array<[string, string]> = [
+    ["Account Email", input.recipientEmail],
+    ["Confirmation Link", input.verificationUrl],
+  ];
+
+  const html = buildBrandedEmailHtml({
+    eyebrow: "A-B-Sy FABER Consulting · Account Confirmation",
+    heading: "Confirm Your Email Address",
+    intro,
+    sections: [{ title: "Account Verification Details", rows }],
+    ctaUrl: input.verificationUrl,
+    ctaLabel: "Confirm Email Address",
+    footerNote,
+  });
+
+  const text = [
+    "CONFIRM YOUR EMAIL ADDRESS — GOLD DORÉ OFFER GENERATOR",
+    "======================================================",
+    "",
+    intro,
+    "",
+    `Confirm your email: ${input.verificationUrl}`,
+    "",
+    footerNote,
+  ].join("\n");
+
+  return {
+    subject,
+    html,
+    text,
+    replyTo: DEFAULT_NOTIFICATION_EMAIL,
+  };
+}
+
+export async function sendAccountVerificationEmail(
+  input: AccountVerificationEmailInput,
+  config: EmailSendConfig
+): Promise<EmailSendResult> {
+  const message = buildAccountVerificationEmail(input);
+  return sendResendEmail(message, {
+    ...config,
+    to: input.recipientEmail,
+  });
+}
+
+export interface MatchingOfferAlertEmailInput {
+  recipientName: string;
+  recipientEmail: string;
+  offerReferenceCode: string;
+  offerOriginCountry: string;
+  offerDestinations: string[];
+  offerCustomDestination?: string | null;
+  offerIncoterms: string[];
+  offerQuantityMinKg: number;
+  offerQuantityMaxKg: number;
+  offerPurityRange: string;
+  offerPricingBasis?: string | null;
+  offerShowPriceToBuyer: boolean;
+  offerValidityText: string;
+  matchSummaryLines: string[];
+  offerPdfUrl: string;
+  accountUrl?: string | null;
+  bookingUrl?: string;
+}
+
+export function buildMatchingOfferAlertEmail(
+  input: MatchingOfferAlertEmailInput
+): RenderedEmailMessage {
+  const bookingUrl = input.bookingUrl || DEFAULT_BOOKING_URL;
+  const destinationsText =
+    input.offerDestinations.length > 0
+      ? input.offerDestinations
+          .map((d) =>
+            d === "Other" && input.offerCustomDestination
+              ? `Other (${input.offerCustomDestination})`
+              : d
+          )
+          .join(", ")
+      : "N/A (Origin / Local Settlement)";
+
+  const quantityText =
+    input.offerQuantityMinKg > 0 && input.offerQuantityMaxKg > 0
+      ? `${input.offerQuantityMinKg.toLocaleString("en-US")} kg – ${input.offerQuantityMaxKg.toLocaleString("en-US")} kg`
+      : input.offerQuantityMinKg > 0
+        ? `Min ${input.offerQuantityMinKg.toLocaleString("en-US")} kg`
+        : input.offerQuantityMaxKg > 0
+          ? `Up to ${input.offerQuantityMaxKg.toLocaleString("en-US")} kg`
+          : "On request";
+
+  const pricingText =
+    input.offerShowPriceToBuyer && input.offerPricingBasis
+      ? input.offerPricingBasis
+      : "Confidential — disclosed upon consultation";
+
+  const subject = `[New Gold Doré Offer] ${input.offerOriginCountry} (${input.offerIncoterms.join("/")}) — ${input.offerReferenceCode}`;
+
+  const intro = `Hello ${input.recipientName}, a newly published Gold Doré consignment on the Gold Offer Generator matches your criteria. You can download the confidential offer PDF immediately or book a private consultation call with our desk.`;
+
+  const matchRows: Array<[string, string]> = input.matchSummaryLines.map(
+    (line, idx) => [`Match #${idx + 1}`, line]
+  );
+
+  const offerRows: Array<[string, string]> = [
+    ["Reference Code", input.offerReferenceCode],
+    ["Origin Country", input.offerOriginCountry || "Disclosed upon consultation"],
+    ["Approved Destinations", destinationsText],
+    [
+      "Supported Incoterms",
+      input.offerIncoterms.length > 0
+        ? input.offerIncoterms.join(" / ")
+        : "Confirmed upon consultation",
+    ],
+    ["Quantity Range", quantityText],
+    ["Fineness / Purity", input.offerPurityRange || "Upon assay"],
+    ["Pricing Basis", pricingText],
+    ["Offer Validity", input.offerValidityText],
+    ["Book Consultation Call", bookingUrl],
+    ...(input.accountUrl
+      ? ([["Manage Your Offer Alerts", input.accountUrl]] as Array<[string, string]>)
+      : []),
+  ];
+
+  const footerNote =
+    "Seller identity remains strictly protected until scheduled consultation. Reply to this email or book a call to proceed.";
+
+  const html = buildBrandedEmailHtml({
+    eyebrow: "A-B-Sy FABER Consulting · New Matching Offer",
+    heading: `${input.offerOriginCountry} Gold Doré — ${input.offerReferenceCode}`,
+    intro,
+    sections: [
+      ...(matchRows.length > 0
+        ? [{ title: "Why This Offer Matched", rows: matchRows }]
+        : []),
+      { title: "Offer Overview", rows: offerRows },
+    ],
+    ctaUrl: input.offerPdfUrl,
+    ctaLabel: `Download Offer PDF (${input.offerReferenceCode})`,
+    footerNote,
+  });
+
+  const text = [
+    `NEW MATCHING GOLD DORÉ OFFER — ${input.offerReferenceCode}`,
+    "=========================================================",
+    "",
+    intro,
+    "",
+    ...(matchRows.length > 0
+      ? ["WHY THIS OFFER MATCHED", renderTextRows(matchRows), ""]
+      : []),
+    "OFFER OVERVIEW",
+    renderTextRows(offerRows),
+    "",
+    `Download Offer PDF: ${input.offerPdfUrl}`,
+    `Book Consultation Call: ${bookingUrl}`,
+    ...(input.accountUrl ? [`Manage Alerts: ${input.accountUrl}`] : []),
+    "",
+    footerNote,
+  ].join("\n");
+
+  return {
+    subject,
+    html,
+    text,
+    replyTo: DEFAULT_NOTIFICATION_EMAIL,
+  };
+}
+
+export async function sendMatchingOfferAlertEmail(
+  input: MatchingOfferAlertEmailInput,
+  config: EmailSendConfig
+): Promise<EmailSendResult> {
+  const message = buildMatchingOfferAlertEmail(input);
+  return sendResendEmail(message, {
+    ...config,
+    to: input.recipientEmail,
+  });
+}
+

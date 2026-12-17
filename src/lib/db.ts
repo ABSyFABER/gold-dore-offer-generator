@@ -1,5 +1,13 @@
 import { env } from "cloudflare:workers";
-import type { QuantitySchedulePhase } from "./constants";
+import {
+  safeJsonParseArray,
+  type QuantitySchedulePhase,
+} from "./constants";
+import type {
+  OfferAlertPreferenceDTO,
+  SubscriberNotificationCandidate,
+  TrackedLeadDTO,
+} from "./alerts";
 import { hydrateOffer, type AdminOfferDTO, type OfferRow } from "./offers";
 
 interface D1PreparedStatementLike {
@@ -65,6 +73,7 @@ export interface OfferWritePayload {
 }
 
 export interface LeadWritePayload {
+  userAccountId?: string | null;
   transactionRole: string;
   buyerName: string;
   buyerCompany: string;
@@ -510,15 +519,16 @@ export async function createLeadWithScores(
     db
       .prepare(
         `INSERT INTO "Lead" (
-          id, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
+          id, userAccountId, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
           destination, customDestination, originCountry, incoterm,
           fcaRefinery, cifProcedure, fobExwPaymentPref,
           quantityKg, priceBasisNote, purityExpectation, timeline, remarks,
           bestMatchScore, isUnmatched, bestOfferId, createdAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         leadId,
+        lead.userAccountId ?? null,
         lead.transactionRole || "Buyer",
         lead.buyerName,
         lead.buyerCompany,
@@ -981,3 +991,641 @@ export async function deleteOfferProcedurePdf(offerId: string): Promise<void> {
       .bind(now, offerId),
   ]);
 }
+
+// ---------------- BUYER USER ACCOUNTS & OFFER ALERTS ----------------
+
+export interface UserAccountRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  company: string | null;
+  location: string;
+  whatsappNumber: string;
+  emailVerifiedAt: string | null;
+  verificationTokenHash: string | null;
+  verificationTokenExpiresAt: string | null;
+  notifyOnUnmatchedRequirements: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicUserAccount {
+  id: string;
+  email: string;
+  name: string;
+  company: string | null;
+  location: string;
+  whatsappNumber: string;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
+  notifyOnUnmatchedRequirements: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OfferNotificationHistoryItem {
+  id: string;
+  offerId: string;
+  offerReferenceCode: string | null;
+  offerOriginCountry: string | null;
+  offerIncoterms: string[];
+  matchSource: string;
+  matchedDetails: string[];
+  emailStatus: string;
+  createdAt: string;
+}
+
+function mapUserAccountRow(row: Record<string, unknown>): UserAccountRecord {
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    passwordHash: String(row.passwordHash),
+    name: String(row.name),
+    company: row.company ? String(row.company) : null,
+    location: String(row.location),
+    whatsappNumber: String(row.whatsappNumber),
+    emailVerifiedAt: row.emailVerifiedAt ? String(row.emailVerifiedAt) : null,
+    verificationTokenHash: row.verificationTokenHash
+      ? String(row.verificationTokenHash)
+      : null,
+    verificationTokenExpiresAt: row.verificationTokenExpiresAt
+      ? String(row.verificationTokenExpiresAt)
+      : null,
+    notifyOnUnmatchedRequirements: Boolean(row.notifyOnUnmatchedRequirements),
+    createdAt: String(row.createdAt),
+    updatedAt: String(row.updatedAt),
+  };
+}
+
+export function toPublicUserAccount(user: UserAccountRecord): PublicUserAccount {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    company: user.company,
+    location: user.location,
+    whatsappNumber: user.whatsappNumber,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    emailVerifiedAt: user.emailVerifiedAt,
+    notifyOnUnmatchedRequirements: user.notifyOnUnmatchedRequirements,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
+function mapAlertPreferenceRow(
+  row: Record<string, unknown>
+): OfferAlertPreferenceDTO {
+  return {
+    id: String(row.id),
+    userAccountId: String(row.userAccountId),
+    label: String(row.label),
+    incoterms: safeJsonParseArray(row.incoterms as string | null),
+    originCountries: safeJsonParseArray(row.originCountries as string | null),
+    destinations: safeJsonParseArray(row.destinations as string | null),
+    cifProcedures: safeJsonParseArray(row.cifProcedures as string | null),
+    fcaRefineries: safeJsonParseArray(row.fcaRefineries as string | null),
+    minQuantityKg:
+      row.minQuantityKg !== null && row.minQuantityKg !== undefined
+        ? Number(row.minQuantityKg)
+        : null,
+    maxQuantityKg:
+      row.maxQuantityKg !== null && row.maxQuantityKg !== undefined
+        ? Number(row.maxQuantityKg)
+        : null,
+    isActive: Boolean(row.isActive),
+    createdAt: String(row.createdAt),
+    updatedAt: String(row.updatedAt),
+  };
+}
+
+function mapTrackedLeadRow(row: Record<string, unknown>): TrackedLeadDTO {
+  return {
+    id: String(row.id),
+    transactionRole: String(row.transactionRole ?? "Buyer"),
+    buyerName: String(row.buyerName),
+    buyerCompany: String(row.buyerCompany),
+    buyerEmail: String(row.buyerEmail),
+    originCountry: String(row.originCountry),
+    destination: String(row.destination),
+    customDestination: row.customDestination
+      ? String(row.customDestination)
+      : null,
+    incoterm: String(row.incoterm),
+    fcaRefinery: row.fcaRefinery ? String(row.fcaRefinery) : null,
+    cifProcedure: row.cifProcedure ? String(row.cifProcedure) : null,
+    fobExwPaymentPref: row.fobExwPaymentPref
+      ? String(row.fobExwPaymentPref)
+      : null,
+    quantityKg:
+      row.quantityKg !== null && row.quantityKg !== undefined
+        ? Number(row.quantityKg)
+        : null,
+    bestMatchScore: Number(row.bestMatchScore ?? 0),
+    isUnmatched: Boolean(row.isUnmatched),
+    createdAt: String(row.createdAt),
+  };
+}
+
+export async function getUserAccountByEmail(
+  email: string
+): Promise<UserAccountRecord | null> {
+  const db = getDb();
+  const row = await db
+    .prepare('SELECT * FROM "UserAccount" WHERE LOWER(email) = LOWER(?)')
+    .bind(email.trim().toLowerCase())
+    .first<Record<string, unknown>>();
+  return row ? mapUserAccountRow(row) : null;
+}
+
+export async function getUserAccountById(
+  id: string
+): Promise<UserAccountRecord | null> {
+  const db = getDb();
+  const row = await db
+    .prepare('SELECT * FROM "UserAccount" WHERE id = ?')
+    .bind(id)
+    .first<Record<string, unknown>>();
+  return row ? mapUserAccountRow(row) : null;
+}
+
+export async function createUserAccount(input: {
+  email: string;
+  passwordHash: string;
+  name: string;
+  company: string | null;
+  location: string;
+  whatsappNumber: string;
+  verificationTokenHash: string;
+  verificationTokenExpiresAt: string;
+  notifyOnUnmatchedRequirements: boolean;
+}): Promise<UserAccountRecord> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  await db
+    .prepare(
+      `INSERT INTO "UserAccount" (
+        id, email, passwordHash, name, company, location, whatsappNumber,
+        emailVerifiedAt, verificationTokenHash, verificationTokenExpiresAt,
+        notifyOnUnmatchedRequirements, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      normalizedEmail,
+      input.passwordHash,
+      input.name,
+      input.company,
+      input.location,
+      input.whatsappNumber,
+      input.verificationTokenHash,
+      input.verificationTokenExpiresAt,
+      input.notifyOnUnmatchedRequirements ? 1 : 0,
+      now,
+      now
+    )
+    .run();
+
+  const created = await getUserAccountById(id);
+  if (!created) throw new Error("Failed to read created user account.");
+  return created;
+}
+
+export async function linkLeadsToUserAccount(
+  userId: string,
+  email: string,
+  leadId?: string | null
+): Promise<void> {
+  const db = getDb();
+  const normalizedEmail = email.trim().toLowerCase();
+  const statements: D1PreparedStatementLike[] = [
+    db
+      .prepare(
+        `UPDATE "Lead"
+         SET userAccountId = ?
+         WHERE userAccountId IS NULL AND LOWER(buyerEmail) = ?`
+      )
+      .bind(userId, normalizedEmail),
+  ];
+  if (leadId) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE "Lead"
+           SET userAccountId = ?
+           WHERE id = ? AND userAccountId IS NULL`
+        )
+        .bind(userId, leadId)
+    );
+  }
+  await db.batch(statements);
+}
+
+export async function verifyUserAccountByTokenHash(
+  tokenHash: string
+): Promise<{ status: "verified"; user: UserAccountRecord } | { status: "expired" } | { status: "invalid" }> {
+  const db = getDb();
+  const row = await db
+    .prepare('SELECT * FROM "UserAccount" WHERE verificationTokenHash = ?')
+    .bind(tokenHash)
+    .first<Record<string, unknown>>();
+
+  if (!row) {
+    return { status: "invalid" };
+  }
+
+  const user = mapUserAccountRow(row);
+  if (
+    user.verificationTokenExpiresAt &&
+    new Date(user.verificationTokenExpiresAt).getTime() < Date.now()
+  ) {
+    return { status: "expired" };
+  }
+
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE "UserAccount"
+       SET emailVerifiedAt = COALESCE(emailVerifiedAt, ?),
+           verificationTokenHash = NULL,
+           verificationTokenExpiresAt = NULL,
+           updatedAt = ?
+       WHERE id = ?`
+    )
+    .bind(now, now, user.id)
+    .run();
+
+  const updated = await getUserAccountById(user.id);
+  if (!updated) return { status: "invalid" };
+  return { status: "verified", user: updated };
+}
+
+export async function updateUserVerificationToken(
+  userId: string,
+  tokenHash: string,
+  expiresAt: string
+): Promise<void> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE "UserAccount"
+       SET verificationTokenHash = ?, verificationTokenExpiresAt = ?, updatedAt = ?
+       WHERE id = ?`
+    )
+    .bind(tokenHash, expiresAt, now, userId)
+    .run();
+}
+
+export async function updateUserAccountProfile(
+  userId: string,
+  input: {
+    name: string;
+    company: string | null;
+    location: string;
+    whatsappNumber: string;
+    notifyOnUnmatchedRequirements?: boolean;
+  }
+): Promise<UserAccountRecord | null> {
+  const db = getDb();
+  const existing = await getUserAccountById(userId);
+  if (!existing) return null;
+
+  const now = new Date().toISOString();
+  const notifyFlag =
+    typeof input.notifyOnUnmatchedRequirements === "boolean"
+      ? input.notifyOnUnmatchedRequirements
+      : existing.notifyOnUnmatchedRequirements;
+
+  await db
+    .prepare(
+      `UPDATE "UserAccount"
+       SET name = ?, company = ?, location = ?, whatsappNumber = ?,
+           notifyOnUnmatchedRequirements = ?, updatedAt = ?
+       WHERE id = ?`
+    )
+    .bind(
+      input.name,
+      input.company,
+      input.location,
+      input.whatsappNumber,
+      notifyFlag ? 1 : 0,
+      now,
+      userId
+    )
+    .run();
+
+  return getUserAccountById(userId);
+}
+
+export async function listUserLeads(
+  userId: string,
+  email: string
+): Promise<TrackedLeadDTO[]> {
+  const db = getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM "Lead"
+       WHERE userAccountId = ? OR LOWER(buyerEmail) = LOWER(?)
+       ORDER BY createdAt DESC
+       LIMIT 50`
+    )
+    .bind(userId, email.trim().toLowerCase())
+    .all<Record<string, unknown>>();
+  return (results ?? []).map(mapTrackedLeadRow);
+}
+
+export async function listUserAlertPreferences(
+  userId: string
+): Promise<OfferAlertPreferenceDTO[]> {
+  const db = getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM "OfferAlertPreference"
+       WHERE userAccountId = ?
+       ORDER BY createdAt DESC`
+    )
+    .bind(userId)
+    .all<Record<string, unknown>>();
+  return (results ?? []).map(mapAlertPreferenceRow);
+}
+
+export async function createOfferAlertPreference(
+  userId: string,
+  input: {
+    label: string;
+    incoterms: string[];
+    originCountries: string[];
+    destinations: string[];
+    cifProcedures: string[];
+    fcaRefineries: string[];
+    minQuantityKg: number | null;
+    maxQuantityKg: number | null;
+    isActive: boolean;
+  }
+): Promise<OfferAlertPreferenceDTO> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO "OfferAlertPreference" (
+        id, userAccountId, label, incoterms, originCountries, destinations,
+        cifProcedures, fcaRefineries, minQuantityKg, maxQuantityKg,
+        isActive, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      userId,
+      input.label,
+      JSON.stringify(input.incoterms),
+      JSON.stringify(input.originCountries),
+      JSON.stringify(input.destinations),
+      JSON.stringify(input.cifProcedures),
+      JSON.stringify(input.fcaRefineries),
+      input.minQuantityKg,
+      input.maxQuantityKg,
+      input.isActive ? 1 : 0,
+      now,
+      now
+    )
+    .run();
+
+  const row = await db
+    .prepare('SELECT * FROM "OfferAlertPreference" WHERE id = ?')
+    .bind(id)
+    .first<Record<string, unknown>>();
+  if (!row) throw new Error("Failed to read created alert preference.");
+  return mapAlertPreferenceRow(row);
+}
+
+export async function updateOfferAlertPreference(
+  userId: string,
+  alertId: string,
+  updates: {
+    label?: string;
+    incoterms?: string[];
+    originCountries?: string[];
+    destinations?: string[];
+    cifProcedures?: string[];
+    fcaRefineries?: string[];
+    minQuantityKg?: number | null;
+    maxQuantityKg?: number | null;
+    isActive?: boolean;
+  }
+): Promise<OfferAlertPreferenceDTO | null> {
+  const db = getDb();
+  const existingRow = await db
+    .prepare(
+      'SELECT * FROM "OfferAlertPreference" WHERE id = ? AND userAccountId = ?'
+    )
+    .bind(alertId, userId)
+    .first<Record<string, unknown>>();
+  if (!existingRow) return null;
+
+  const current = mapAlertPreferenceRow(existingRow);
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE "OfferAlertPreference"
+       SET label = ?, incoterms = ?, originCountries = ?, destinations = ?,
+           cifProcedures = ?, fcaRefineries = ?, minQuantityKg = ?, maxQuantityKg = ?,
+           isActive = ?, updatedAt = ?
+       WHERE id = ? AND userAccountId = ?`
+    )
+    .bind(
+      updates.label ?? current.label,
+      JSON.stringify(updates.incoterms ?? current.incoterms),
+      JSON.stringify(updates.originCountries ?? current.originCountries),
+      JSON.stringify(updates.destinations ?? current.destinations),
+      JSON.stringify(updates.cifProcedures ?? current.cifProcedures),
+      JSON.stringify(updates.fcaRefineries ?? current.fcaRefineries),
+      updates.minQuantityKg !== undefined
+        ? updates.minQuantityKg
+        : current.minQuantityKg,
+      updates.maxQuantityKg !== undefined
+        ? updates.maxQuantityKg
+        : current.maxQuantityKg,
+      (updates.isActive !== undefined ? updates.isActive : current.isActive)
+        ? 1
+        : 0,
+      now,
+      alertId,
+      userId
+    )
+    .run();
+
+  const updated = await db
+    .prepare('SELECT * FROM "OfferAlertPreference" WHERE id = ?')
+    .bind(alertId)
+    .first<Record<string, unknown>>();
+  return updated ? mapAlertPreferenceRow(updated) : null;
+}
+
+export async function deleteOfferAlertPreference(
+  userId: string,
+  alertId: string
+): Promise<boolean> {
+  const db = getDb();
+  const existing = await db
+    .prepare(
+      'SELECT id FROM "OfferAlertPreference" WHERE id = ? AND userAccountId = ?'
+    )
+    .bind(alertId, userId)
+    .first<{ id: string }>();
+  if (!existing) return false;
+  await db
+    .prepare(
+      'DELETE FROM "OfferAlertPreference" WHERE id = ? AND userAccountId = ?'
+    )
+    .bind(alertId, userId)
+    .run();
+  return true;
+}
+
+export async function listVerifiedSubscribersForOffer(
+  offerId: string
+): Promise<SubscriberNotificationCandidate[]> {
+  const db = getDb();
+
+  const [usersRes, leadsRes, alertsRes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT u.* FROM "UserAccount" u
+         WHERE u.emailVerifiedAt IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM "OfferNotificationLog" nl
+             WHERE nl.userAccountId = u.id AND nl.offerId = ?
+           )`
+      )
+      .bind(offerId)
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT * FROM "Lead"
+         WHERE isUnmatched = 1
+         ORDER BY createdAt DESC`
+      )
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        `SELECT * FROM "OfferAlertPreference"
+         WHERE isActive = 1
+         ORDER BY createdAt DESC`
+      )
+      .all<Record<string, unknown>>(),
+  ]);
+
+  const users = (usersRes.results ?? []).map(mapUserAccountRow);
+  if (users.length === 0) return [];
+
+  const allUnmatchedLeads = (leadsRes.results ?? []).map(mapTrackedLeadRow);
+  const allActiveAlerts = (alertsRes.results ?? []).map(mapAlertPreferenceRow);
+
+  const alertsByUser = new Map<string, OfferAlertPreferenceDTO[]>();
+  for (const alert of allActiveAlerts) {
+    const arr = alertsByUser.get(alert.userAccountId) ?? [];
+    arr.push(alert);
+    alertsByUser.set(alert.userAccountId, arr);
+  }
+
+  return users.map((u) => {
+    const lowerEmail = u.email.toLowerCase();
+    const userLeads = allUnmatchedLeads.filter(
+      (l) =>
+        (l.buyerEmail && l.buyerEmail.toLowerCase() === lowerEmail) ||
+        Boolean(
+          (leadsRes.results ?? []).find(
+            (raw) =>
+              String(raw.id) === l.id && String(raw.userAccountId ?? "") === u.id
+          )
+        )
+    );
+
+    return {
+      userId: u.id,
+      email: u.email,
+      name: u.name,
+      company: u.company,
+      location: u.location,
+      whatsappNumber: u.whatsappNumber,
+      notifyOnUnmatchedRequirements: u.notifyOnUnmatchedRequirements,
+      unmatchedLeads: userLeads,
+      alertPreferences: alertsByUser.get(u.id) ?? [],
+    };
+  });
+}
+
+export async function recordOfferNotificationLog(input: {
+  userAccountId: string;
+  offerId: string;
+  matchSource: "UNMATCHED_REQUIREMENT" | "ALERT_PREFERENCE" | "BOTH";
+  matchedDetails: string[];
+  emailStatus: "SENT" | "SKIPPED" | "FAILED";
+  resendMessageId?: string | null;
+}): Promise<void> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO "OfferNotificationLog" (
+        id, userAccountId, offerId, matchSource, matchedDetails,
+        emailStatus, resendMessageId, createdAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      input.userAccountId,
+      input.offerId,
+      input.matchSource,
+      JSON.stringify(input.matchedDetails),
+      input.emailStatus,
+      input.resendMessageId ?? null,
+      now
+    )
+    .run();
+}
+
+export async function listUserOfferNotifications(
+  userId: string
+): Promise<OfferNotificationHistoryItem[]> {
+  const db = getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT nl.*, o.referenceCode AS offerReferenceCode,
+              o.originCountry AS offerOriginCountry,
+              o.incoterms AS offerIncoterms
+       FROM "OfferNotificationLog" nl
+       LEFT JOIN "Offer" o ON o.id = nl.offerId
+       WHERE nl.userAccountId = ?
+       ORDER BY nl.createdAt DESC
+       LIMIT 30`
+    )
+    .bind(userId)
+    .all<Record<string, unknown>>();
+
+  return (results ?? []).map((row) => ({
+    id: String(row.id),
+    offerId: String(row.offerId),
+    offerReferenceCode: row.offerReferenceCode
+      ? String(row.offerReferenceCode)
+      : null,
+    offerOriginCountry: row.offerOriginCountry
+      ? String(row.offerOriginCountry)
+      : null,
+    offerIncoterms: safeJsonParseArray(row.offerIncoterms as string | null),
+    matchSource: String(row.matchSource),
+    matchedDetails: safeJsonParseArray(row.matchedDetails as string | null),
+    emailStatus: String(row.emailStatus),
+    createdAt: String(row.createdAt),
+  }));
+}
+

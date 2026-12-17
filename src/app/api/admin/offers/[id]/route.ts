@@ -8,6 +8,7 @@ import {
   updateOffer,
   updateOfferStatus,
 } from "@/lib/db";
+import { notifySubscribersForPublishedOffer } from "@/lib/notifications";
 import {
   getPublishValidationIssues,
   offerFormSchema,
@@ -74,6 +75,12 @@ export async function PATCH(
       }
 
       const updated = await updateOfferStatus(id, body.status);
+      if (existing.status !== "PUBLISHED" && updated.status === "PUBLISHED") {
+        await notifySubscribersForPublishedOffer(
+          updated,
+          request.nextUrl?.origin ?? null
+        );
+      }
       return NextResponse.json({ offer: updated });
     }
 
@@ -169,6 +176,13 @@ export async function PATCH(
       documentation: sanitizeStringArray(d.documentation),
       status: d.status,
     });
+
+    if (updated.status === "PUBLISHED") {
+      await notifySubscribersForPublishedOffer(
+        updated,
+        request.nextUrl?.origin ?? null
+      );
+    }
 
     return NextResponse.json({ offer: updated });
   } catch (err) {

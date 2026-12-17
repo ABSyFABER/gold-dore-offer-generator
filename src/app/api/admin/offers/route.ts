@@ -5,6 +5,7 @@ import {
   getOfferByReferenceCode,
   listAdminOffersWithCounts,
 } from "@/lib/db";
+import { notifySubscribersForPublishedOffer } from "@/lib/notifications";
 import {
   offerFormSchema,
   sanitizeOptionalText,
@@ -130,6 +131,13 @@ export async function POST(request: NextRequest) {
       documentation: sanitizeStringArray(d.documentation),
       status: d.status,
     });
+
+    if (created.status === "PUBLISHED") {
+      await notifySubscribersForPublishedOffer(
+        created,
+        request.nextUrl?.origin ?? null
+      );
+    }
 
     return NextResponse.json({ offer: created }, { status: 201 });
   } catch (err) {

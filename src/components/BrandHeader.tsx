@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { Calendar, ShieldCheck } from "lucide-react";
+import { Calendar, ShieldCheck, UserCircle2 } from "lucide-react";
 import { DEFAULT_BOOKING_URL } from "@/lib/constants";
 import { InstallAppButton } from "./InstallAppButton";
 
 interface BrandHeaderProps {
   isAdminView?: boolean;
+  isAccountView?: boolean;
 }
 
-export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
+export function BrandHeader({
+  isAdminView = false,
+  isAccountView = false,
+}: BrandHeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-[#C5A059]/30 bg-[#0A1628]/92 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -38,7 +42,7 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
         {/* Right navigation */}
         <nav
           aria-label="Primary navigation"
-          className="flex items-center gap-2 sm:gap-4"
+          className="flex items-center gap-2 sm:gap-3"
         >
           <Link
             href="/#requirement-wizard"
@@ -53,6 +57,17 @@ export function BrandHeader({ isAdminView = false }: BrandHeaderProps) {
             Scoring Model
           </Link>
           <InstallAppButton variant="header" />
+          <Link
+            href="/account"
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-2 text-[10px] font-label transition-colors sm:px-3 sm:text-[11px] ${
+              isAccountView
+                ? "border-[#D4AF37] bg-[#C5A059]/20 text-[#E6C888]"
+                : "border-[#C5A059]/35 bg-[#0A192F]/80 text-[#F5EDD8]/85 hover:border-[#D4AF37] hover:text-[#E6C888]"
+            }`}
+          >
+            <UserCircle2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+            <span>Account</span>
+          </Link>
           <a
             href={DEFAULT_BOOKING_URL}
             target="_blank"

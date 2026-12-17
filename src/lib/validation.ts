@@ -427,3 +427,148 @@ export const sellerFormSchema = z.object({
 });
 
 export type SellerFormInput = z.infer<typeof sellerFormSchema>;
+
+const optionalPositiveKg = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .optional()
+  .transform((val) => {
+    if (val === null || val === undefined || val === "") return null;
+    const num = typeof val === "number" ? val : Number(val);
+    return Number.isFinite(num) && num > 0 ? num : NaN;
+  })
+  .refine(
+    (val) =>
+      val === null ||
+      (typeof val === "number" && !Number.isNaN(val) && val <= 100000),
+    {
+      message: "Quantity must be a positive number up to 100,000 kg.",
+    }
+  );
+
+export const offerAlertPreferenceSchema = z
+  .object({
+    label: z
+      .string()
+      .max(120)
+      .optional()
+      .nullable()
+      .transform((v) => sanitizeText(v ?? "", 120)),
+    incoterms: z
+      .array(z.enum(INCOTERM_CODES as [string, ...string[]]))
+      .optional()
+      .default([]),
+    originCountries: z.array(z.enum(ORIGIN_COUNTRIES)).optional().default([]),
+    destinations: z.array(z.enum(DESTINATIONS)).optional().default([]),
+    cifProcedures: z
+      .array(z.enum(CIF_CODES as [string, ...string[]]))
+      .optional()
+      .default([]),
+    fcaRefineries: z
+      .array(z.string().max(150))
+      .optional()
+      .default([])
+      .transform((arr) => sanitizeStringArray(arr, 150)),
+    minQuantityKg: optionalPositiveKg,
+    maxQuantityKg: optionalPositiveKg,
+    isActive: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.minQuantityKg !== null &&
+      data.maxQuantityKg !== null &&
+      data.minQuantityKg > data.maxQuantityKg
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["maxQuantityKg"],
+        message: "Maximum quantity must be greater than or equal to minimum quantity.",
+      });
+    }
+  });
+
+export type OfferAlertPreferenceInput = z.infer<typeof offerAlertPreferenceSchema>;
+
+export const userRegistrationSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Please enter a valid email address.")
+    .max(160),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters long.")
+    .max(128, "Password must be 128 characters or fewer."),
+  name: z
+    .string()
+    .transform((v) => sanitizeText(v, 120))
+    .refine((v) => v.length >= 2, {
+      message: "Please enter your full name.",
+    }),
+  company: z
+    .string()
+    .max(160)
+    .optional()
+    .nullable()
+    .transform((v) => sanitizeOptionalText(v, 160)),
+  location: z
+    .string()
+    .transform((v) => sanitizeText(v, 160))
+    .refine((v) => v.length >= 2, {
+      message: "Please enter where you are located (city / country).",
+    }),
+  whatsappNumber: z
+    .string()
+    .transform((v) => sanitizeText(v, 40))
+    .refine((v) => v.length >= 6 && /^[+\d\s().-]+$/.test(v), {
+      message: "Please enter a valid WhatsApp number (including country code).",
+    }),
+  leadId: z.string().max(80).optional().nullable(),
+  notifyOnUnmatchedRequirements: z.boolean().optional().default(true),
+  initialAlert: offerAlertPreferenceSchema.optional().nullable(),
+});
+
+export type UserRegistrationInput = z.infer<typeof userRegistrationSchema>;
+
+export const userLoginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Please enter a valid email address.")
+    .max(160),
+  password: z.string().min(1, "Password is required.").max(128),
+});
+
+export type UserLoginInput = z.infer<typeof userLoginSchema>;
+
+export const userProfileUpdateSchema = z.object({
+  name: z
+    .string()
+    .transform((v) => sanitizeText(v, 120))
+    .refine((v) => v.length >= 2, {
+      message: "Please enter your full name.",
+    }),
+  company: z
+    .string()
+    .max(160)
+    .optional()
+    .nullable()
+    .transform((v) => sanitizeOptionalText(v, 160)),
+  location: z
+    .string()
+    .transform((v) => sanitizeText(v, 160))
+    .refine((v) => v.length >= 2, {
+      message: "Please enter where you are located.",
+    }),
+  whatsappNumber: z
+    .string()
+    .transform((v) => sanitizeText(v, 40))
+    .refine((v) => v.length >= 6 && /^[+\d\s().-]+$/.test(v), {
+      message: "Please enter a valid WhatsApp number.",
+    }),
+  notifyOnUnmatchedRequirements: z.boolean().optional(),
+});
+
+export type UserProfileUpdateInput = z.infer<typeof userProfileUpdateSchema>;
+

@@ -6,8 +6,12 @@ import {
 } from "./constants";
 import {
   RESEND_API_URL,
+  buildAccountVerificationEmail,
+  buildMatchingOfferAlertEmail,
   buildTailoredOfferEmail,
   buildUnmatchedLeadEmail,
+  sendAccountVerificationEmail,
+  sendMatchingOfferAlertEmail,
   sendResendEmail,
   sendTailoredOfferNotification,
   sendUnmatchedLeadNotification,
@@ -198,6 +202,105 @@ describe("Resend Email Notifications", () => {
     expect(networkFail).toEqual({
       status: "failed",
       error: "connect ETIMEDOUT",
+    });
+  });
+
+  it("renders and sends account confirmation email to the user's address", async () => {
+    const verificationUrl =
+      "https://gold.absyfaberconsulting.de/api/account/verify?token=abc123token";
+    const built = buildAccountVerificationEmail({
+      recipientName: "Alexander Vance",
+      recipientEmail: "alex@bulliondesk.ae",
+      verificationUrl,
+    });
+
+    expect(built.subject).toContain("Confirm your Gold Offer Generator account");
+    expect(built.html).toContain(verificationUrl);
+    expect(built.text).toContain(verificationUrl);
+    expect(built.replyTo).toBe(DEFAULT_NOTIFICATION_EMAIL);
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: "email_verify_1" }), { status: 200 })
+    );
+    const res = await sendAccountVerificationEmail(
+      {
+        recipientName: "Alexander Vance",
+        recipientEmail: "alex@bulliondesk.ae",
+        verificationUrl,
+      },
+      {
+        apiKey: "re_test_key_123",
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }
+    );
+
+    expect(res).toEqual({
+      status: "sent",
+      id: "email_verify_1",
+      to: "alex@bulliondesk.ae",
+    });
+    const parsedBody = JSON.parse(
+      String((fetchMock.mock.calls[0][1] as RequestInit).body)
+    ) as Record<string, unknown>;
+    expect(parsedBody.to).toEqual(["alex@bulliondesk.ae"]);
+  });
+
+  it("renders and sends matching offer alert email respecting pricing confidentiality", async () => {
+    const built = buildMatchingOfferAlertEmail({
+      recipientName: "Jane Doe",
+      recipientEmail: "jane@helvetiabullion.ch",
+      offerReferenceCode: "GPT-OFFER-2026-205",
+      offerOriginCountry: "Ghana",
+      offerDestinations: ["UAE"],
+      offerIncoterms: ["CIF"],
+      offerQuantityMinKg: 50,
+      offerQuantityMaxKg: 300,
+      offerPurityRange: "96%+",
+      offerPricingBasis: "LBMA -7% Gross / -5% Net",
+      offerShowPriceToBuyer: false,
+      offerValidityText: "14 days",
+      matchSummaryLines: [
+        "Your unmatched CIF requirement (Ghana → UAE) now matches at 100% fit",
+      ],
+      offerPdfUrl: "https://gold.absyfaberconsulting.de/api/offers/offer-205/pdf",
+      accountUrl: "https://gold.absyfaberconsulting.de/account",
+    });
+
+    expect(built.subject).toContain("GPT-OFFER-2026-205");
+    expect(built.html).toContain("Confidential — disclosed upon consultation");
+    expect(built.html).not.toContain("LBMA -7% Gross");
+    expect(built.html).toContain("/api/offers/offer-205/pdf");
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: "email_alert_1" }), { status: 200 })
+    );
+    const res = await sendMatchingOfferAlertEmail(
+      {
+        recipientName: "Jane Doe",
+        recipientEmail: "jane@helvetiabullion.ch",
+        offerReferenceCode: "GPT-OFFER-2026-205",
+        offerOriginCountry: "Ghana",
+        offerDestinations: ["UAE"],
+        offerIncoterms: ["CIF"],
+        offerQuantityMinKg: 50,
+        offerQuantityMaxKg: 300,
+        offerPurityRange: "96%+",
+        offerPricingBasis: "LBMA -7% Gross / -5% Net",
+        offerShowPriceToBuyer: false,
+        offerValidityText: "14 days",
+        matchSummaryLines: ["Saved alert match"],
+        offerPdfUrl: "https://gold.absyfaberconsulting.de/api/offers/offer-205/pdf",
+      },
+      {
+        apiKey: "re_test_key_123",
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }
+    );
+
+    expect(res).toEqual({
+      status: "sent",
+      id: "email_alert_1",
+      to: "jane@helvetiabullion.ch",
     });
   });
 });

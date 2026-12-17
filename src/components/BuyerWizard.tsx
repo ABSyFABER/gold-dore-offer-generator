@@ -40,6 +40,7 @@ import {
 } from "@/lib/constants";
 import type { ScoreBreakdown } from "@/lib/matching";
 import type { PublicOfferDTO } from "@/lib/offers";
+import { AccountPromptCard } from "./AccountPromptCard";
 import {
   FollowUpRequestPanel,
   type QuoteTargetOffer,
@@ -793,6 +794,21 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </div>
           )}
 
+          {/* Account creation prompt for ongoing offer alerts (triggered when matched too) */}
+          <div className="mt-8">
+            <AccountPromptCard
+              isMatched={true}
+              leadId={result.leadId}
+              defaultName={form.buyerName}
+              defaultEmail={form.buyerEmail}
+              defaultCompany={form.buyerCompany}
+              defaultWhatsapp={form.buyerPhone}
+              defaultIncoterm={form.incoterm}
+              defaultOriginCountry={form.originCountry}
+              defaultDestination={isLocalTerm ? undefined : form.destination}
+            />
+          </div>
+
           <div className="mt-8 flex justify-end border-t border-[#C5A059]/20 pt-5">
             <button
               type="button"
@@ -896,6 +912,19 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </button>
           </div>
         </div>
+
+        {/* Account creation prompt for automatic notifications when matching offers arrive */}
+        <AccountPromptCard
+          isMatched={false}
+          leadId={result.leadId}
+          defaultName={form.buyerName}
+          defaultEmail={form.buyerEmail}
+          defaultCompany={form.buyerCompany}
+          defaultWhatsapp={form.buyerPhone}
+          defaultIncoterm={form.incoterm}
+          defaultOriginCountry={form.originCountry}
+          defaultDestination={isLocalTerm ? undefined : form.destination}
+        />
 
         <div className="flex items-center gap-3 pt-1">
           <div className="h-px flex-1 bg-[#C5A059]/25" />

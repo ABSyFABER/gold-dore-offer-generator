@@ -39,8 +39,13 @@ export default defineConfig({
       NEXT_PUBLIC_BOOKING_URL: bindings.text(
         "https://calendar.app.google/RqKCxg4WwThiYmhk7"
       ),
+      NOTIFICATION_EMAIL_TO: bindings.text("gold@absyfaberconsulting.de"),
+      NOTIFICATION_EMAIL_FROM: bindings.text(
+        "Gold Offer Generator <notifications@absyfaberconsulting.de>"
+      ),
       ADMIN_PASSWORD: bindings.secret(),
       SESSION_SECRET: bindings.secret(),
+      RESEND_API_KEY: bindings.secret(),
     },
   }),
 });

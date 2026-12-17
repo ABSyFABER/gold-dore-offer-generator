@@ -423,15 +423,49 @@ export async function deleteOffer(id: string): Promise<void> {
   ]);
 }
 
+export interface LeadSummaryRecord {
+  id: string;
+  transactionRole: string;
+  buyerName: string;
+  buyerCompany: string;
+  buyerEmail: string;
+  buyerPhone: string;
+  originCountry: string;
+  destination: string;
+  customDestination: string | null;
+  incoterm: string;
+  bestMatchScore: number;
+  isUnmatched: boolean;
+}
+
 export async function getLeadSummaryById(
   leadId: string
-): Promise<{ id: string; buyerName: string; buyerCompany: string } | null> {
+): Promise<LeadSummaryRecord | null> {
   const db = getDb();
   const row = await db
-    .prepare('SELECT id, buyerName, buyerCompany FROM "Lead" WHERE id = ?')
+    .prepare(
+      `SELECT id, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
+              originCountry, destination, customDestination, incoterm,
+              bestMatchScore, isUnmatched
+       FROM "Lead" WHERE id = ?`
+    )
     .bind(leadId)
-    .first<{ id: string; buyerName: string; buyerCompany: string }>();
-  return row ?? null;
+    .first<Record<string, unknown>>();
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    transactionRole: String(row.transactionRole ?? "Buyer"),
+    buyerName: String(row.buyerName),
+    buyerCompany: String(row.buyerCompany),
+    buyerEmail: String(row.buyerEmail),
+    buyerPhone: String(row.buyerPhone),
+    originCountry: String(row.originCountry),
+    destination: String(row.destination),
+    customDestination: row.customDestination ? String(row.customDestination) : null,
+    incoterm: String(row.incoterm),
+    bestMatchScore: Number(row.bestMatchScore ?? 0),
+    isUnmatched: Boolean(row.isUnmatched),
+  };
 }
 
 export async function createQuoteRequest(

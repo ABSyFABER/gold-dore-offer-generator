@@ -4,6 +4,7 @@ import {
   getLeadSummaryById,
   getOfferById,
 } from "@/lib/db";
+import { notifyTailoredOfferRequest } from "@/lib/notifications";
 import {
   quoteRequestSchema,
   sanitizeOptionalText,
@@ -51,14 +52,21 @@ export async function POST(request: NextRequest) {
       resolvedOfferRef = offer.referenceCode;
     }
 
+    const sanitizedPreferredTerms = sanitizeText(data.preferredTerms, 2000);
+    const sanitizedTargetPricing = sanitizeOptionalText(data.targetPricing, 200);
+    const sanitizedDeliveryTimeline = sanitizeOptionalText(
+      data.deliveryTimeline,
+      150
+    );
+
     const created = await createQuoteRequest({
       leadId: lead.id,
       offerId: resolvedOfferId,
       requestType: data.requestType,
-      preferredTerms: sanitizeText(data.preferredTerms, 2000),
+      preferredTerms: sanitizedPreferredTerms,
       targetQuantityKg: data.targetQuantityKg ?? null,
-      targetPricing: sanitizeOptionalText(data.targetPricing, 200),
-      deliveryTimeline: sanitizeOptionalText(data.deliveryTimeline, 150),
+      targetPricing: sanitizedTargetPricing,
+      deliveryTimeline: sanitizedDeliveryTimeline,
     });
 
     const referenceCode = `QR-${created.id.slice(0, 8).toUpperCase()}`;
@@ -76,6 +84,33 @@ export async function POST(request: NextRequest) {
         offerRef: resolvedOfferRef,
       })
     );
+
+    if (data.requestType === "TAILORED_OFFER") {
+      const adminUrl = request.nextUrl?.origin
+        ? `${request.nextUrl.origin}/admin`
+        : null;
+      await notifyTailoredOfferRequest({
+        quoteRequestId: created.id,
+        referenceCode,
+        leadId: lead.id,
+        createdAt: created.createdAt,
+        transactionRole: lead.transactionRole,
+        buyerName: lead.buyerName,
+        buyerCompany: lead.buyerCompany,
+        buyerEmail: lead.buyerEmail,
+        buyerPhone: lead.buyerPhone,
+        incoterm: lead.incoterm,
+        originCountry: lead.originCountry,
+        destination: lead.destination === "N/A" ? null : lead.destination,
+        customDestination: lead.customDestination,
+        bestMatchScore: lead.bestMatchScore,
+        targetQuantityKg: data.targetQuantityKg ?? null,
+        targetPricing: sanitizedTargetPricing,
+        deliveryTimeline: sanitizedDeliveryTimeline,
+        preferredTerms: sanitizedPreferredTerms,
+        adminUrl,
+      });
+    }
 
     return NextResponse.json(
       {

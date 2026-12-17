@@ -216,6 +216,11 @@ export const DEFAULT_BOOKING_URL =
   process.env.NEXT_PUBLIC_BOOKING_URL ||
   "https://calendar.app.google/RqKCxg4WwThiYmhk7";
 
+export const DEFAULT_NOTIFICATION_EMAIL = "gold@absyfaberconsulting.de";
+
+export const DEFAULT_NOTIFICATION_FROM_EMAIL =
+  "Gold Offer Generator <notifications@absyfaberconsulting.de>";
+
 export const DEFAULT_REFINERIES = [
   { name: "Emirates Gold", country: "UAE" },
   { name: "Kaloti Precious Metals", country: "UAE" },

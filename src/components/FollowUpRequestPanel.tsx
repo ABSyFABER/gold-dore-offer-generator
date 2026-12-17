@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   AlertTriangle,
+  Calendar,
   CheckCircle2,
   FileSignature,
   Loader2,
@@ -21,6 +22,7 @@ interface FollowUpRequestPanelProps {
   mode: "QUOTE" | "TAILORED_OFFER";
   leadId: string;
   offer?: QuoteTargetOffer | null;
+  bookingUrl?: string;
   defaultQuantityKg?: string;
   defaultPricing?: string;
   defaultTimeline?: string;
@@ -41,6 +43,7 @@ export function FollowUpRequestPanel({
   mode,
   leadId,
   offer,
+  bookingUrl,
   defaultQuantityKg = "",
   defaultPricing = "",
   defaultTimeline = "",
@@ -144,9 +147,23 @@ export function FollowUpRequestPanel({
                 <span className="font-semibold text-[#E6C888]">
                   {submitted.referenceCode}
                 </span>{" "}
-                has been logged with our desk. We will review your preferences and
-                follow up directly with a tailored commercial proposal.
+                has been logged and sent to our desk. We will review your
+                preferences and follow up directly with a tailored commercial
+                proposal.
               </p>
+              {isTailored && bookingUrl && (
+                <div className="mt-3">
+                  <a
+                    href={bookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Book a Consultation Call
+                  </a>
+                </div>
+              )}
             </div>
           </div>
           {onClose && (

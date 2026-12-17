@@ -5,6 +5,7 @@ import {
 } from "@/lib/constants";
 import { createLeadWithScores, listPublishedOffers } from "@/lib/db";
 import { evaluateBuyerRequirements } from "@/lib/matching";
+import { notifyUnmatchedLead } from "@/lib/notifications";
 import { toPublicOffer } from "@/lib/offers";
 import {
   buyerSubmissionSchema,
@@ -117,6 +118,42 @@ export async function POST(request: NextRequest) {
         bestOfferRef: evaluation.bestMatch?.offer.referenceCode ?? null,
       })
     );
+
+    if (isUnmatched) {
+      const closest = evaluation.allScores[0];
+      const closestOfferRef =
+        closest && closest.breakdown.score > 0
+          ? `${closest.offer.referenceCode} (${closest.breakdown.score}%)`
+          : null;
+      const adminUrl = request.nextUrl?.origin
+        ? `${request.nextUrl.origin}/admin`
+        : null;
+
+      await notifyUnmatchedLead({
+        leadId: lead.id,
+        transactionRole: sanitized.transactionRole,
+        buyerName: sanitized.buyerName,
+        buyerCompany: sanitized.buyerCompany,
+        buyerEmail: sanitized.buyerEmail,
+        buyerPhone: sanitized.buyerPhone,
+        incoterm: sanitized.incoterm,
+        originCountry: sanitized.originCountry,
+        destination: sanitized.destination,
+        customDestination: sanitized.customDestination,
+        fcaRefinery: sanitized.fcaRefinery,
+        cifProcedure: sanitized.cifProcedure,
+        fobExwPaymentPref: sanitized.fobExwPaymentPref,
+        quantityKg: sanitized.quantityKg,
+        priceBasisNote: sanitized.priceBasisNote,
+        purityExpectation: sanitized.purityExpectation,
+        timeline: sanitized.timeline,
+        remarks: sanitized.remarks,
+        bestScore: evaluation.bestScore,
+        closestOfferRef,
+        bookingUrl: DEFAULT_BOOKING_URL,
+        adminUrl,
+      });
+    }
 
     return NextResponse.json({
       leadId: lead.id,

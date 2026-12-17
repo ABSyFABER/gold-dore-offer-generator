@@ -26,6 +26,9 @@ Public configuration is declared in `cloudflare.config.ts`. Set the following se
 - `ADMIN_PASSWORD` — Admin password (plaintext or bcrypt hash starting with `$2a$`/`$2b$`)
 - `SESSION_SECRET` — Long random string used to sign admin session cookies
 - `NEXT_PUBLIC_BOOKING_URL` — Consultation booking URL (`https://calendar.app.google/RqKCxg4WwThiYmhk7`)
+- `RESEND_API_KEY` — Resend API key used to send unmatched-lead and tailored-offer email notices
+- `NOTIFICATION_EMAIL_TO` — Recipient for unmatched-lead notices (`gold@absyfaberconsulting.de`)
+- `NOTIFICATION_EMAIL_FROM` — Verified Resend sender address (default `Gold Offer Generator <notifications@absyfaberconsulting.de>`)
 
 ## Development & Deployment
 

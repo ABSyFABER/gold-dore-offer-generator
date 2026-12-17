@@ -807,34 +807,64 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       );
     }
 
-    // ---------------- UNMATCHED (< 75%) AMBER STATE ----------------
+    // ---------------- UNMATCHED (< 75%) BOOK-A-CALL STATE ----------------
     return (
       <div
         id="unmatched-results"
         className="faber-panel animate-step-reveal space-y-6 rounded-2xl p-6 sm:p-10"
       >
-        <div className="rounded-xl border border-amber-400/45 bg-amber-950/30 p-6">
+        <div className="rounded-xl border border-[#D4AF37]/55 bg-gradient-to-br from-[#0D213F]/95 via-[#0A192F]/95 to-[#1B170A]/80 p-6 sm:p-7">
           <div className="flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-amber-400/50 bg-amber-500/15 text-amber-300">
-              <AlertTriangle className="h-5 w-5" />
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#E6C888]">
+              <Calendar className="h-5 w-5" />
             </div>
             <div>
               <p className="font-label text-[11px] text-amber-300">
-                Unmatched Demand Recorded
+                No Immediate Match Found &middot; Sourcing Desk Notified
               </p>
               <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
-                No exact match yet
+                Please book a call with our desk.
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F5EDD8]/85">
-                Your requirement has been recorded. Enter your preferences below to
-                request a tailored offer structured for your desk, or book a call so
-                we can source a matching consignment directly through our vetted
-                African supply network.
+                None of our currently published consignments reached the 75%
+                compatibility threshold for your exact criteria, and our team has
+                been notified of your requirement. Book a private consultation
+                call so we can structure or source a matching Gold Doré
+                consignment directly through our vetted African supply network.
               </p>
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Primary Book a Call Prompt */}
+          <div className="mt-6 rounded-xl border border-[#D4AF37]/45 bg-[#081326]/90 p-5">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-label text-[10px] text-[#E6C888]">
+                  Recommended Next Step
+                </p>
+                <p className="mt-1 text-sm font-medium text-[#F5EDD8]">
+                  Schedule a 1-on-1 sourcing call with A-B-Sy FABER Consulting
+                </p>
+                <p className="mt-0.5 text-xs text-[#F5EDD8]/65">
+                  Direct off-market sourcing review &middot; Instant calendar
+                  confirmation
+                </p>
+              </div>
+              <a
+                id="book-call-unmatched-btn"
+                href={bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-gold-primary inline-flex shrink-0 items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:text-sm"
+              >
+                <Calendar className="h-4 w-4" />
+                Book a Consultation Call
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-3 rounded-lg border border-[#C5A059]/25 bg-[#0A1628]/80 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCell label="Incoterm" value={form.incoterm} />
             <SummaryCell label="Origin Market" value={form.originCountry} />
             <SummaryCell
@@ -855,32 +885,31 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             />
           </div>
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <a
-              id="book-call-unmatched-btn"
-              href={bookingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-gold-primary inline-flex flex-1 items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:text-sm"
-            >
-              <Calendar className="h-4 w-4" />
-              Book a Call to Source Matching Consignment
-            </a>
+          <div className="mt-4 flex justify-end">
             <button
               type="button"
               onClick={resetWizard}
-              className="btn-gold-outline inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3.5 text-xs"
+              className="btn-gold-outline inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs"
             >
-              <RotateCcw className="h-4 w-4" />
-              Adjust Criteria
+              <RotateCcw className="h-3.5 w-3.5" />
+              Adjust Search Criteria
             </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-3 pt-1">
+          <div className="h-px flex-1 bg-[#C5A059]/25" />
+          <span className="font-label text-[10px] text-[#C5A059]">
+            Or Share Additional Specifications Below
+          </span>
+          <div className="h-px flex-1 bg-[#C5A059]/25" />
         </div>
 
         {/* Inline Tailored Offer Request Form */}
         <FollowUpRequestPanel
           mode="TAILORED_OFFER"
           leadId={result.leadId}
+          bookingUrl={bookingUrl}
           defaultQuantityKg={form.quantityKg}
           defaultPricing={form.priceBasisNote}
           defaultTimeline={form.timeline}

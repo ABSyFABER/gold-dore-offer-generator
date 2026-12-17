@@ -68,6 +68,7 @@ export function AccountPromptCard({
   const [whatsappNumber, setWhatsappNumber] = useState(defaultWhatsapp);
   const [password, setPassword] = useState("");
   const [notifyUnmatched, setNotifyUnmatched] = useState(true);
+  const [newsletterOptIn, setNewsletterOptIn] = useState(false);
 
   const [showAlertPicker, setShowAlertPicker] = useState(false);
   const [alertIncoterms, setAlertIncoterms] = useState<string[]>(
@@ -165,6 +166,7 @@ export function AccountPromptCard({
           password,
           leadId,
           notifyOnUnmatchedRequirements: notifyUnmatched,
+          newsletterOptIn,
           initialAlert: hasInitialAlertFilters
             ? {
                 incoterms: alertIncoterms,
@@ -556,6 +558,20 @@ export function AccountPromptCard({
               <span>
                 Automatically email me whenever newly published offers match my
                 unmatched requirements.
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[#F5EDD8]/90">
+              <input
+                id="prompt-reg-newsletter"
+                type="checkbox"
+                checked={newsletterOptIn}
+                onChange={(e) => setNewsletterOptIn(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#D4AF37]"
+              />
+              <span>
+                Opt in to receive our newsletter concerning new Gold Doré
+                procedures and strategic partnerships.
               </span>
             </label>
 

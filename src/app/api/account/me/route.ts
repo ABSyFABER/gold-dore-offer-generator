@@ -78,6 +78,7 @@ export async function PATCH(request: NextRequest) {
       location: parsed.data.location,
       whatsappNumber: parsed.data.whatsappNumber,
       notifyOnUnmatchedRequirements: parsed.data.notifyOnUnmatchedRequirements,
+      newsletterOptIn: parsed.data.newsletterOptIn,
     });
 
     if (!updated) {

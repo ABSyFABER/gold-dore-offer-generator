@@ -1006,6 +1006,8 @@ export interface UserAccountRecord {
   verificationTokenHash: string | null;
   verificationTokenExpiresAt: string | null;
   notifyOnUnmatchedRequirements: boolean;
+  newsletterOptIn: boolean;
+  newsletterOptInAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1020,6 +1022,8 @@ export interface PublicUserAccount {
   emailVerified: boolean;
   emailVerifiedAt: string | null;
   notifyOnUnmatchedRequirements: boolean;
+  newsletterOptIn: boolean;
+  newsletterOptInAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1053,6 +1057,10 @@ function mapUserAccountRow(row: Record<string, unknown>): UserAccountRecord {
       ? String(row.verificationTokenExpiresAt)
       : null,
     notifyOnUnmatchedRequirements: Boolean(row.notifyOnUnmatchedRequirements),
+    newsletterOptIn: Boolean(row.newsletterOptIn),
+    newsletterOptInAt: row.newsletterOptInAt
+      ? String(row.newsletterOptInAt)
+      : null,
     createdAt: String(row.createdAt),
     updatedAt: String(row.updatedAt),
   };
@@ -1069,6 +1077,8 @@ export function toPublicUserAccount(user: UserAccountRecord): PublicUserAccount 
     emailVerified: Boolean(user.emailVerifiedAt),
     emailVerifiedAt: user.emailVerifiedAt,
     notifyOnUnmatchedRequirements: user.notifyOnUnmatchedRequirements,
+    newsletterOptIn: user.newsletterOptIn,
+    newsletterOptInAt: user.newsletterOptInAt,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -1160,19 +1170,23 @@ export async function createUserAccount(input: {
   verificationTokenHash: string;
   verificationTokenExpiresAt: string;
   notifyOnUnmatchedRequirements: boolean;
+  newsletterOptIn?: boolean;
 }): Promise<UserAccountRecord> {
   const db = getDb();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const normalizedEmail = input.email.trim().toLowerCase();
+  const newsletterOptIn = Boolean(input.newsletterOptIn);
+  const newsletterOptInAt = newsletterOptIn ? now : null;
 
   await db
     .prepare(
       `INSERT INTO "UserAccount" (
         id, email, passwordHash, name, company, location, whatsappNumber,
         emailVerifiedAt, verificationTokenHash, verificationTokenExpiresAt,
-        notifyOnUnmatchedRequirements, createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`
+        notifyOnUnmatchedRequirements, newsletterOptIn, newsletterOptInAt,
+        createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -1185,6 +1199,8 @@ export async function createUserAccount(input: {
       input.verificationTokenHash,
       input.verificationTokenExpiresAt,
       input.notifyOnUnmatchedRequirements ? 1 : 0,
+      newsletterOptIn ? 1 : 0,
+      newsletterOptInAt,
       now,
       now
     )
@@ -1289,6 +1305,7 @@ export async function updateUserAccountProfile(
     location: string;
     whatsappNumber: string;
     notifyOnUnmatchedRequirements?: boolean;
+    newsletterOptIn?: boolean;
   }
 ): Promise<UserAccountRecord | null> {
   const db = getDb();
@@ -1300,12 +1317,20 @@ export async function updateUserAccountProfile(
     typeof input.notifyOnUnmatchedRequirements === "boolean"
       ? input.notifyOnUnmatchedRequirements
       : existing.notifyOnUnmatchedRequirements;
+  const nextNewsletterOptIn =
+    typeof input.newsletterOptIn === "boolean"
+      ? input.newsletterOptIn
+      : existing.newsletterOptIn;
+  const nextNewsletterOptInAt = nextNewsletterOptIn
+    ? existing.newsletterOptInAt ?? now
+    : null;
 
   await db
     .prepare(
       `UPDATE "UserAccount"
        SET name = ?, company = ?, location = ?, whatsappNumber = ?,
-           notifyOnUnmatchedRequirements = ?, updatedAt = ?
+           notifyOnUnmatchedRequirements = ?, newsletterOptIn = ?,
+           newsletterOptInAt = ?, updatedAt = ?
        WHERE id = ?`
     )
     .bind(
@@ -1314,6 +1339,8 @@ export async function updateUserAccountProfile(
       input.location,
       input.whatsappNumber,
       notifyFlag ? 1 : 0,
+      nextNewsletterOptIn ? 1 : 0,
+      nextNewsletterOptInAt,
       now,
       userId
     )

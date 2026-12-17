@@ -174,6 +174,20 @@ describe("Offer Alert Preferences & Subscriber Matching", () => {
     expect(ok.success).toBe(true);
     if (ok.success) {
       expect(ok.data.email).toBe("alex@bulliondesk.ae");
+      expect(ok.data.newsletterOptIn).toBe(false);
+    }
+
+    const withNewsletter = userRegistrationSchema.safeParse({
+      name: "Alexander Vance",
+      email: "alex@bulliondesk.ae",
+      location: "Dubai, UAE",
+      whatsappNumber: "+971 50 123 4567",
+      password: "strong-password-123",
+      newsletterOptIn: true,
+    });
+    expect(withNewsletter.success).toBe(true);
+    if (withNewsletter.success) {
+      expect(withNewsletter.data.newsletterOptIn).toBe(true);
     }
 
     const missingLocation = userRegistrationSchema.safeParse({

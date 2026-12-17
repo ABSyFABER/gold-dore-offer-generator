@@ -77,6 +77,7 @@ export function AccountPortal({
   const [authCompany, setAuthCompany] = useState("");
   const [authLocation, setAuthLocation] = useState("");
   const [authWhatsapp, setAuthWhatsapp] = useState("");
+  const [authNewsletterOptIn, setAuthNewsletterOptIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -113,6 +114,7 @@ export function AccountPortal({
   const [profileLocation, setProfileLocation] = useState("");
   const [profileWhatsapp, setProfileWhatsapp] = useState("");
   const [profileNotifyUnmatched, setProfileNotifyUnmatched] = useState(true);
+  const [profileNewsletterOptIn, setProfileNewsletterOptIn] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const loadAccount = useCallback(async () => {
@@ -131,6 +133,7 @@ export function AccountPortal({
         setProfileLocation(data.user.location);
         setProfileWhatsapp(data.user.whatsappNumber);
         setProfileNotifyUnmatched(data.user.notifyOnUnmatchedRequirements);
+        setProfileNewsletterOptIn(Boolean(data.user.newsletterOptIn));
       } else {
         setUser(null);
       }
@@ -171,6 +174,7 @@ export function AccountPortal({
           whatsappNumber: authWhatsapp.trim(),
           password: authPassword,
           notifyOnUnmatchedRequirements: true,
+          newsletterOptIn: authNewsletterOptIn,
         }),
       });
       const data = (await res.json()) as {
@@ -367,6 +371,7 @@ export function AccountPortal({
           location: profileLocation.trim(),
           whatsappNumber: profileWhatsapp.trim(),
           notifyOnUnmatchedRequirements: nextNotify,
+          newsletterOptIn: profileNewsletterOptIn,
         }),
       });
       const data = (await res.json()) as {
@@ -383,6 +388,7 @@ export function AccountPortal({
       if (data.user) {
         setUser(data.user);
         setProfileNotifyUnmatched(data.user.notifyOnUnmatchedRequirements);
+        setProfileNewsletterOptIn(Boolean(data.user.newsletterOptIn));
         setBannerMessage("Account preferences saved.");
       }
     } catch {
@@ -587,6 +593,20 @@ export function AccountPortal({
                   />
                 </div>
               </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#C5A059]/25 bg-[#081326] px-4 py-3 text-xs text-[#F5EDD8]/90">
+                <input
+                  id="acc-reg-newsletter"
+                  type="checkbox"
+                  checked={authNewsletterOptIn}
+                  onChange={(e) => setAuthNewsletterOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#D4AF37]"
+                />
+                <span>
+                  Opt in to receive our newsletter concerning new Gold Doré
+                  procedures and strategic partnerships.
+                </span>
+              </label>
 
               <button
                 type="submit"
@@ -1486,6 +1506,20 @@ export function AccountPortal({
               <span>
                 Automatically email me whenever new published offers match my
                 unmatched requirements.
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#C5A059]/25 bg-[#081326] px-4 py-3 text-xs text-[#F5EDD8]">
+              <input
+                id="prof-newsletter"
+                type="checkbox"
+                checked={profileNewsletterOptIn}
+                onChange={(e) => setProfileNewsletterOptIn(e.target.checked)}
+                className="h-4 w-4 accent-[#D4AF37]"
+              />
+              <span>
+                Receive our newsletter concerning new Gold Doré procedures and
+                strategic partnerships.
               </span>
             </label>
 

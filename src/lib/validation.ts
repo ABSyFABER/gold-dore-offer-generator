@@ -525,6 +525,7 @@ export const userRegistrationSchema = z.object({
     }),
   leadId: z.string().max(80).optional().nullable(),
   notifyOnUnmatchedRequirements: z.boolean().optional().default(true),
+  newsletterOptIn: z.boolean().optional().default(false),
   initialAlert: offerAlertPreferenceSchema.optional().nullable(),
 });
 
@@ -568,6 +569,7 @@ export const userProfileUpdateSchema = z.object({
       message: "Please enter a valid WhatsApp number.",
     }),
   notifyOnUnmatchedRequirements: z.boolean().optional(),
+  newsletterOptIn: z.boolean().optional(),
 });
 
 export type UserProfileUpdateInput = z.infer<typeof userProfileUpdateSchema>;

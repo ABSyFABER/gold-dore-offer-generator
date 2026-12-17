@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
       verificationTokenHash: tokenHash,
       verificationTokenExpiresAt: expiresAt,
       notifyOnUnmatchedRequirements: data.notifyOnUnmatchedRequirements,
+      newsletterOptIn: data.newsletterOptIn,
     });
 
     await linkLeadsToUserAccount(user.id, user.email, data.leadId ?? null);

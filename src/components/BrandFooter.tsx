@@ -115,22 +115,22 @@ export function BrandFooter() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:gap-4 lg:w-auto">
             <InstallAppButton variant="footer" />
             <a
               href={DEFAULT_BOOKING_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-gold-outline inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-[11px]"
+              className="btn-gold-outline inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2.5 text-[11px] leading-none"
             >
-              <Calendar className="h-3.5 w-3.5 text-[#D4AF37]" />
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
               Schedule Consultation
             </a>
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1.5 text-xs text-[#F5EDD8]/60 transition-colors hover:text-[#E6C888]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-[#F5EDD8]/60 transition-colors hover:text-[#E6C888]"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-3.5 w-3.5 shrink-0" />
               Administrator Login
             </Link>
           </div>

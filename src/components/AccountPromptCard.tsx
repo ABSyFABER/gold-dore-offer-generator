@@ -688,8 +688,8 @@ export function AccountPromptCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-[11px] text-[#F5EDD8]/60">
+          <div className="flex flex-col-reverse items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">
+            <p className="text-center text-[11px] text-[#F5EDD8]/60 sm:text-left">
               You can add or edit alert preferences anytime in your Account
               Portal.
             </p>
@@ -697,16 +697,16 @@ export function AccountPromptCard({
               id="create-account-prompt-submit"
               type="submit"
               disabled={isSubmitting}
-              className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-5 py-3 text-xs"
+              className="btn-gold-primary inline-flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-center text-xs sm:w-auto"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                   Creating Account...
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className="h-3.5 w-3.5 shrink-0" />
                   Create Account &amp; Send Confirmation Email
                 </>
               )}

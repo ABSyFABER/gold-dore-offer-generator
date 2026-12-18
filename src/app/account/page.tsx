@@ -23,11 +23,11 @@ export default async function AccountPage({
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col overflow-x-clip">
       <BrandHeader isAccountView />
 
-      <main className="flex-1 py-10 sm:py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+      <main className="flex-1 py-8 sm:py-12">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <AccountPortal
             refineries={refineries}
             initialVerifiedFlag={params.verified === "1"}

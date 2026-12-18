@@ -18,12 +18,12 @@ export default async function HomePage() {
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col overflow-x-clip">
       <BrandHeader />
 
       <main className="flex-1">
         {/* HERO SECTION */}
-        <section className="relative overflow-hidden pb-14 pt-12 sm:pb-16 sm:pt-16">
+        <section className="relative overflow-hidden pb-10 pt-8 sm:pb-14 sm:pt-14">
           {/* Subtle radial seal glow */}
           <div
             aria-hidden="true"
@@ -31,10 +31,10 @@ export default async function HomePage() {
           />
           <RavenSealWatermark className="pointer-events-none absolute -left-20 top-6 h-72 w-72 text-[#C5A059]/[0.035]" />
 
-          <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6">
+          <div className="relative mx-auto max-w-6xl px-4 text-center sm:px-6">
             {/* Primary Centerpiece Product Logo */}
-            <div className="mb-7 flex justify-center">
-              <div className="h-36 w-36 overflow-hidden rounded-full border-2 border-[#D4AF37]/80 bg-[#0A192F] p-1 shadow-[0_0_50px_rgba(212,175,55,0.28)] sm:h-44 sm:w-44">
+            <div className="mb-5 flex justify-center sm:mb-7">
+              <div className="h-28 w-28 overflow-hidden rounded-full border-2 border-[#D4AF37]/80 bg-[#0A192F] p-1 shadow-[0_0_50px_rgba(212,175,55,0.28)] sm:h-40 sm:w-40">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/logos/gold-offer-generator-share.jpg?v=2"
@@ -44,15 +44,15 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <h1 className="font-heading mx-auto max-w-3xl text-4xl font-bold tracking-tight text-[#F5EDD8] sm:text-5xl">
+            <h1 className="font-heading mx-auto max-w-3xl text-3xl font-bold leading-tight tracking-tight text-[#F5EDD8] sm:text-5xl">
               Gold Doré Offer Generator
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-base font-medium text-[#E6C888] sm:text-lg">
+            <p className="mx-auto mt-3 max-w-2xl text-sm font-medium text-[#E6C888] sm:mt-4 sm:text-lg">
               Answer 4 questions &mdash; receive a verified Gold Doré supply offer
             </p>
 
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#F5EDD8]/72">
+            <p className="mx-auto mt-2.5 max-w-2xl text-xs leading-relaxed text-[#F5EDD8]/72 sm:mt-3 sm:text-sm">
               Structured institutional matching against live consignments published
               via the Gold Processing Taskforce channel. Qualifying requirements
               (&ge; 75% fit) unlock an instant branded A4 offer PDF and direct
@@ -60,26 +60,26 @@ export default async function HomePage() {
             </p>
 
             {/* Institutional Trust Signals */}
-            <div className="mx-auto mt-9 grid max-w-4xl grid-cols-1 gap-3.5 text-left sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-7 grid grid-cols-1 gap-3 text-left sm:mt-9 sm:grid-cols-2 sm:gap-3.5 lg:grid-cols-4">
               <TrustCard
-                icon={<ShieldCheck className="h-4 w-4 text-[#D4AF37]" />}
+                icon={<ShieldCheck className="h-4 w-4 shrink-0 text-[#D4AF37]" />}
                 title="Regulated Sourcing"
                 desc="Vetted African origins with full export licensing"
               />
               <TrustCard
-                icon={<FileText className="h-4 w-4 text-[#D4AF37]" />}
+                icon={<FileText className="h-4 w-4 shrink-0 text-[#D4AF37]" />}
                 title="Documented Lots"
                 desc="Assay, Certificate of Origin &amp; customs dossier"
               />
               <TrustCard
-                icon={<Scale className="h-4 w-4 text-[#D4AF37]" />}
+                icon={<Scale className="h-4 w-4 shrink-0 text-[#D4AF37]" />}
                 title="Transparent Fit"
                 desc={`Weighted scoring across ${publishedCount} live published ${
                   publishedCount === 1 ? "offer" : "offers"
                 }`}
               />
               <TrustCard
-                icon={<Globe2 className="h-4 w-4 text-[#D4AF37]" />}
+                icon={<Globe2 className="h-4 w-4 shrink-0 text-[#D4AF37]" />}
                 title="Mandate Privacy"
                 desc="Seller identity protected until scheduled consultation"
               />
@@ -88,16 +88,16 @@ export default async function HomePage() {
         </section>
 
         {/* WIZARD SECTION */}
-        <section className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
+        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16">
           <BuyerWizard refineries={refineries} />
         </section>
 
         {/* METHODOLOGY / WEIGHTING SECTION */}
         <section
           id="methodology"
-          className="border-t border-[#C5A059]/25 bg-[#081326]/70 py-14"
+          className="scroll-mt-24 border-t border-[#C5A059]/25 bg-[#081326]/70 py-12 sm:py-14"
         >
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mb-8 text-center">
               <p className="font-label text-[10px] text-[#C5A059]">
                 Transparent Qualification Standard
@@ -105,14 +105,14 @@ export default async function HomePage() {
               <h2 className="font-heading mt-1.5 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
                 How Offers Are Matched
               </h2>
-              <p className="mx-auto mt-2 max-w-2xl text-sm text-[#F5EDD8]/70">
+              <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-[#F5EDD8]/70 sm:text-sm">
                 Every published Taskforce consignment is scored out of 100 points.
                 Matches scoring 75% or above generate an immediate confidential offer
                 introduction PDF.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               <WeightCard
                 points="30–40 pts"
                 title="Incoterm Structure"
@@ -153,7 +153,7 @@ function TrustCard({
   desc: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/85 px-4 py-3.5">
+    <div className="rounded-xl border border-[#C5A059]/30 bg-[#0A192F]/85 px-3.5 py-3 sm:px-4 sm:py-3.5">
       <div className="flex items-center gap-2">
         {icon}
         <p className="font-label text-[10px] text-[#E6C888]">{title}</p>

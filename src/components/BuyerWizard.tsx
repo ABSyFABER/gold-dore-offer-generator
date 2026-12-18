@@ -367,19 +367,19 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       return (
         <div
           id="match-results"
-          className="faber-panel animate-step-reveal rounded-2xl p-6 sm:p-10"
+          className="faber-panel animate-step-reveal rounded-2xl p-4 sm:p-8 lg:p-10"
         >
           {/* Green/Gold Success Banner */}
-          <div className="mb-8 flex flex-col justify-between gap-4 rounded-xl border border-emerald-400/40 bg-emerald-950/35 p-5 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3.5">
+          <div className="mb-6 flex flex-col justify-between gap-4 rounded-xl border border-emerald-400/40 bg-emerald-950/35 p-4 sm:mb-8 sm:flex-row sm:items-center sm:p-5">
+            <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-emerald-500/20 text-[#E6C888]">
                 <CheckCircle2 className="h-5 w-5 text-emerald-300" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-label text-[11px] text-emerald-300">
                   Verified Supply Match Found
                 </p>
-                <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+                <h2 className="font-heading mt-1 text-xl font-bold text-[#F5EDD8] sm:text-3xl">
                   We found a matching offer for you.
                 </h2>
                 <p className="mt-1 text-sm text-[#F5EDD8]/75">
@@ -408,7 +408,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
 
           {/* Primary Offer Summary Card (Confidentiality Preserved) */}
-          <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-6">
+          <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-4 sm:p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#C5A059]/25 pb-4">
               <div>
                 <p className="font-label text-[10px] text-[#C5A059]">
@@ -827,18 +827,18 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
     return (
       <div
         id="unmatched-results"
-        className="faber-panel animate-step-reveal space-y-6 rounded-2xl p-6 sm:p-10"
+        className="faber-panel animate-step-reveal space-y-6 rounded-2xl p-4 sm:p-8 lg:p-10"
       >
-        <div className="rounded-xl border border-[#D4AF37]/55 bg-gradient-to-br from-[#0D213F]/95 via-[#0A192F]/95 to-[#1B170A]/80 p-6 sm:p-7">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#E6C888]">
+        <div className="rounded-xl border border-[#D4AF37]/55 bg-gradient-to-br from-[#0D213F]/95 via-[#0A192F]/95 to-[#1B170A]/80 p-4 sm:p-7">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/15 text-[#E6C888] sm:h-12 sm:w-12">
               <Calendar className="h-5 w-5" />
             </div>
-            <div>
-              <p className="font-label text-[11px] text-amber-300">
+            <div className="min-w-0">
+              <p className="font-label text-[10px] text-amber-300 sm:text-[11px]">
                 No Immediate Match Found &middot; Sourcing Desk Notified
               </p>
-              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+              <h2 className="font-heading mt-1 text-xl font-bold text-[#F5EDD8] sm:text-3xl">
                 Please book a call with our desk.
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F5EDD8]/85">
@@ -852,7 +852,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           </div>
 
           {/* Primary Book a Call Prompt */}
-          <div className="mt-6 rounded-xl border border-[#D4AF37]/45 bg-[#081326]/90 p-5">
+          <div className="mt-6 rounded-xl border border-[#D4AF37]/45 bg-[#081326]/90 p-4 sm:p-5">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p className="font-label text-[10px] text-[#E6C888]">
@@ -871,11 +871,11 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                 href={bookingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-gold-primary inline-flex shrink-0 items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:text-sm"
+                className="btn-gold-primary inline-flex w-full shrink-0 items-center justify-center gap-2.5 rounded-lg px-6 py-4 text-xs sm:w-auto sm:text-sm"
               >
-                <Calendar className="h-4 w-4" />
+                <Calendar className="h-4 w-4 shrink-0" />
                 Book a Consultation Call
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </a>
             </div>
           </div>
@@ -905,7 +905,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             <button
               type="button"
               onClick={resetWizard}
-              className="btn-gold-outline inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs"
+              className="btn-gold-outline inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs sm:w-auto"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Adjust Search Criteria
@@ -928,7 +928,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
 
         <div className="flex items-center gap-3 pt-1">
           <div className="h-px flex-1 bg-[#C5A059]/25" />
-          <span className="font-label text-[10px] text-[#C5A059]">
+          <span className="font-label text-center text-[10px] text-[#C5A059]">
             Or Share Additional Specifications Below
           </span>
           <div className="h-px flex-1 bg-[#C5A059]/25" />
@@ -951,15 +951,15 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
   return (
     <div
       id="requirement-wizard"
-      className="faber-panel rounded-2xl p-5 sm:p-9"
+      className="faber-panel scroll-mt-24 rounded-2xl p-4 sm:p-8 lg:p-9"
     >
       {/* Progress Bar */}
-      <div className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="font-label text-[11px] text-[#C5A059]">
+      <div className="mb-6 sm:mb-8">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="font-label text-[10px] text-[#C5A059] sm:text-[11px]">
             Buyer Requirement Wizard
           </span>
-          <span className="font-label text-[11px] text-[#E6C888]">
+          <span className="font-label shrink-0 whitespace-nowrap text-[10px] text-[#E6C888] sm:text-[11px]">
             Step {step} of {totalSteps}
           </span>
         </div>
@@ -1002,6 +1002,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             );
           })}
         </ol>
+
+        <p className="font-label mt-2 text-[10px] text-[#E6C888] sm:hidden">
+          {stepsMeta[step - 1]?.num}. {stepsMeta[step - 1]?.label}
+        </p>
       </div>
 
       {/* Inline Validation Error */}
@@ -1019,7 +1023,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
         {/* STEP 1: PREFERRED INCOTERM */}
         {currentStepKind === "incoterm" && (
           <div key="step-incoterm" className="animate-step-reveal">
-            <div className="mb-6">
+            <div className="mb-5 sm:mb-6">
               <p className="font-label text-[10px] text-[#C5A059]">
                 Step 1 &middot; Trade Structure (
                 {form.incoterm === "CIF"
@@ -1029,10 +1033,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     : "40"}{" "}
                 pts weight)
               </p>
-              <h2 className="font-heading mt-1 text-2xl font-bold text-[#F5EDD8] sm:text-3xl">
+              <h2 className="font-heading mt-1 text-xl font-bold leading-snug text-[#F5EDD8] sm:text-3xl">
                 Which incoterms are you looking for?
               </h2>
-              <p className="mt-1.5 text-sm text-[#F5EDD8]/70">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#F5EDD8]/70 sm:text-sm">
                 CIF asks for your destination market first and keeps the African
                 origin market for export procedures. FOB (including T1 Transfer in
                 Transit Markets), FCA, and EXW focus directly on the African origin
@@ -1196,7 +1200,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
               {ORIGIN_COUNTRIES.map((country) => {
                 const selected = form.originCountry === country;
                 return (
@@ -1205,7 +1209,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     id={`origin-${country.toLowerCase().replace(/\s+/g, "-")}`}
                     type="button"
                     onClick={() => updateField("originCountry", country)}
-                    className={`faber-card flex flex-col justify-between rounded-xl p-4 text-left ${
+                    className={`faber-card flex flex-col justify-between rounded-xl p-3.5 text-left sm:p-4 ${
                       selected ? "faber-card-selected" : ""
                     }`}
                   >
@@ -1217,7 +1221,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                       />
                       {selected && <Check className="h-4 w-4 text-[#D4AF37]" />}
                     </div>
-                    <p className="font-heading mt-3 text-base font-semibold text-[#F5EDD8]">
+                    <p className="font-heading mt-2.5 text-sm font-semibold text-[#F5EDD8] sm:mt-3 sm:text-base">
                       {country}
                     </p>
                   </button>
@@ -1688,10 +1692,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
             </div>
 
             {/* Required Contact Details Section */}
-            <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-5">
-              <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-[#C5A059]/45 bg-[#081326]/90 p-4 sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-label flex items-center gap-2 text-[11px] text-[#E6C888]">
-                  <Building2 className="h-3.5 w-3.5 text-[#D4AF37]" />
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
                   Contact Details (Required)
                 </h3>
                 <span className="text-[11px] text-[#F5EDD8]/55">
@@ -1817,18 +1821,18 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
         )}
 
         {/* Wizard Footer Navigation */}
-        <div className="mt-8 flex items-center justify-between gap-4 border-t border-[#C5A059]/25 pt-6">
+        <div className="mt-8 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-[#C5A059]/25 pt-6 sm:flex-row sm:items-center sm:gap-4">
           {step > 1 ? (
             <button
               type="button"
               onClick={handleBack}
-              className="btn-gold-outline inline-flex items-center gap-2 rounded-lg px-4 py-3 text-xs"
+              className="btn-gold-outline inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-3 text-xs sm:w-auto"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 shrink-0" />
               Back
             </button>
           ) : (
-            <div className="text-xs text-[#F5EDD8]/50">
+            <div className="text-center text-xs text-[#F5EDD8]/55 sm:text-left">
               Instant evaluation across all published offers
             </div>
           )}
@@ -1839,10 +1843,10 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               id="wizard-next-btn"
               type="button"
               onClick={handleNext}
-              className="btn-gold-primary inline-flex items-center gap-2 rounded-lg px-6 py-3 text-xs"
+              className="btn-gold-primary inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg px-6 py-3.5 text-xs sm:w-auto sm:py-3"
             >
               Continue
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
           ) : (
             <button
@@ -1850,16 +1854,16 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               id="wizard-submit-btn"
               type="submit"
               disabled={isSubmitting}
-              className="btn-gold-primary inline-flex items-center gap-2.5 rounded-lg px-7 py-3.5 text-xs sm:text-sm"
+              className="btn-gold-primary inline-flex w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-lg px-7 py-3.5 text-xs sm:w-auto sm:text-sm"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                   Scoring Offers...
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkles className="h-4 w-4 shrink-0" />
                   Find Matching Offer
                 </>
               )}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Download, Monitor, Share, Smartphone, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -38,19 +39,23 @@ function detectIos(): boolean {
 }
 
 interface InstallAppButtonProps {
-  variant?: "header" | "footer";
+  variant?: "header" | "footer" | "menu";
+  onTrigger?: () => void;
 }
 
 export function InstallAppButton({
   variant = "header",
+  onTrigger,
 }: InstallAppButtonProps) {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(sharedPrompt);
   const [installed, setInstalled] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [isIos, setIsIos] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     setInstalled(isStandaloneMode());
     setIsIos(detectIos());
 
@@ -107,6 +112,7 @@ export function InstallAppButton({
   }
 
   const handleInstallClick = async () => {
+    onTrigger?.();
     if (deferredPrompt) {
       try {
         await deferredPrompt.prompt();
@@ -124,30 +130,30 @@ export function InstallAppButton({
     setShowGuideModal(true);
   };
 
-  return (
-    <>
-      <button
-        id={variant === "header" ? "install-app-header-btn" : "install-app-footer-btn"}
-        type="button"
-        onClick={handleInstallClick}
-        className={
-          variant === "header"
-            ? "btn-gold-primary inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-[10px] sm:px-3.5 sm:text-[11px]"
-            : "btn-gold-primary inline-flex items-center gap-2 rounded-md px-4 py-2.5 text-[11px]"
-        }
-      >
-        <Download className="h-3.5 w-3.5" />
-        <span>Install App</span>
-      </button>
+  const buttonId =
+    variant === "header"
+      ? "install-app-header-btn"
+      : variant === "footer"
+        ? "install-app-footer-btn"
+        : "install-app-menu-btn";
 
-      {showGuideModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Install Gold Doré Offer Generator"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setShowGuideModal(false)}
-        >
+  const buttonClassName =
+    variant === "header"
+      ? "btn-gold-primary inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-[11px] leading-none"
+      : variant === "menu"
+        ? "btn-gold-primary flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-3 text-xs leading-none"
+        : "btn-gold-primary inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-4 py-2.5 text-[11px] leading-none";
+
+  const guideModal =
+    showGuideModal && mounted
+      ? createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Install Gold Doré Offer Generator"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setShowGuideModal(false)}
+          >
           <div
             className="faber-panel relative w-full max-w-md rounded-2xl p-6 text-left"
             onClick={(e) => e.stopPropagation()}
@@ -164,9 +170,9 @@ export function InstallAppButton({
             <div className="flex items-center gap-3.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/icons/icon-192-v2.png"
+                src="/logos/gold-offer-generator-share.jpg?v=2"
                 alt="Gold Doré Offer Generator"
-                className="h-14 w-14 rounded-full border border-[#D4AF37]/70 bg-[#0A1628]"
+                className="h-14 w-14 shrink-0 rounded-full border border-[#D4AF37]/70 bg-[#0A1628] object-cover p-0.5"
               />
               <div>
                 <p className="font-label text-[10px] text-[#C5A059]">
@@ -253,8 +259,23 @@ export function InstallAppButton({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )
+      : null;
+
+  return (
+    <>
+      <button
+        id={buttonId}
+        type="button"
+        onClick={handleInstallClick}
+        className={buttonClassName}
+      >
+        <Download className="h-3.5 w-3.5 shrink-0" />
+        <span>Install App</span>
+      </button>
+      {guideModal}
     </>
   );
 }

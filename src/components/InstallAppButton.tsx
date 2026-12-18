@@ -170,9 +170,9 @@ export function InstallAppButton({
             <div className="flex items-center gap-3.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logos/gold-offer-generator-share.jpg?v=2"
+                src="/logos/gold-offer-generator-logo.png?v=3"
                 alt="Gold Doré Offer Generator"
-                className="h-14 w-14 shrink-0 rounded-full border border-[#D4AF37]/70 bg-[#0A1628] object-cover p-0.5"
+                className="h-14 w-14 shrink-0 rounded-full bg-[#0D1627] object-cover ring-1 ring-[#D4AF37]/45 shadow-[0_0_18px_rgba(212,175,55,0.24)]"
               />
               <div>
                 <p className="font-label text-[10px] text-[#C5A059]">

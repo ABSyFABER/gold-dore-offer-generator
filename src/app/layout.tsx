@@ -23,7 +23,7 @@ const inter = Inter({
   display: "swap",
 });
 
-const SHARE_IMAGE_URL = "/logos/gold-offer-generator-share.jpg?v=2";
+const SHARE_IMAGE_URL = "/logos/gold-offer-generator-og.jpg?v=3";
 
 export const viewport: Viewport = {
   themeColor: "#0A1628",
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     "https://gold-dore-offer-generator.buildandprotect.workers.dev"
   ),
   applicationName: "Gold Doré Offer Generator",
-  manifest: "/manifest.webmanifest?v=2",
+  manifest: "/manifest.webmanifest?v=3",
   appleWebApp: {
     capable: true,
     title: "Gold Offer Gen",
@@ -57,12 +57,12 @@ export const metadata: Metadata = {
   ],
   icons: {
     icon: [
-      { url: "/icon.png?v=4", type: "image/png", sizes: "192x192" },
-      { url: "/favicon.ico?v=4", sizes: "any" },
+      { url: "/icon.png?v=5", type: "image/png", sizes: "192x192" },
+      { url: "/favicon.ico?v=5", sizes: "any" },
     ],
-    shortcut: "/favicon.ico?v=4",
+    shortcut: "/favicon.ico?v=5",
     apple: [
-      { url: "/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" },
+      { url: "/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {
@@ -75,9 +75,9 @@ export const metadata: Metadata = {
     images: [
       {
         url: SHARE_IMAGE_URL,
-        width: 1024,
-        height: 1024,
-        alt: "Gold Offer Generator — A-B-Sy FABER Consulting & Gold Processing Taskforce",
+        width: 1200,
+        height: 630,
+        alt: "Gold Doré Offer Generator — A-B-Sy FABER Consulting & Gold Processing Taskforce",
         type: "image/jpeg",
       },
     ],

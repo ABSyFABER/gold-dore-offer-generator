@@ -55,9 +55,9 @@ export default function AdminLoginPage() {
           <div className="mb-6 flex items-center justify-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logos/gold-offer-generator-share.jpg?v=2"
+              src="/logos/gold-offer-generator-logo.png?v=3"
               alt="Gold Doré Offer Generator"
-              className="h-20 w-20 rounded-full border-2 border-[#D4AF37]/75 bg-[#0A192F] object-cover p-0.5 shadow-[0_0_24px_rgba(212,175,55,0.22)]"
+              className="h-20 w-20 rounded-full bg-[#0D1627] object-cover ring-1 ring-[#D4AF37]/45 shadow-[0_0_26px_rgba(212,175,55,0.28)]"
             />
           </div>
 

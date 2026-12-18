@@ -44,12 +44,12 @@ export function BrandHeader({
           className="group flex min-w-0 items-center gap-2.5 focus:outline-none sm:gap-3"
           aria-label="Gold Doré Offer Generator Home"
         >
-          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#D4AF37]/65 bg-[#0A192F] p-0.5 shadow-[0_0_18px_rgba(212,175,55,0.2)] transition-colors group-hover:border-[#FFD700] sm:h-11 sm:w-11">
+          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[#0D1627] shadow-[0_0_18px_rgba(212,175,55,0.24)] ring-1 ring-[#D4AF37]/40 transition-all group-hover:ring-[#FFD700]/80 group-hover:shadow-[0_0_22px_rgba(255,215,0,0.35)] sm:h-11 sm:w-11">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logos/gold-offer-generator-share.jpg?v=2"
-              alt="Gold Offer Generator Logo"
-              className="h-full w-full rounded-full object-cover"
+              src="/logos/gold-offer-generator-logo.png?v=3"
+              alt="Gold Doré Offer Generator Logo"
+              className="block h-full w-full rounded-full object-cover"
             />
           </div>
           <div className="min-w-0">

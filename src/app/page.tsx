@@ -34,12 +34,12 @@ export default async function HomePage() {
           <div className="relative mx-auto max-w-6xl px-4 text-center sm:px-6">
             {/* Primary Centerpiece Product Logo */}
             <div className="mb-5 flex justify-center sm:mb-7">
-              <div className="h-28 w-28 overflow-hidden rounded-full border-2 border-[#D4AF37]/80 bg-[#0A192F] p-1 shadow-[0_0_50px_rgba(212,175,55,0.28)] sm:h-40 sm:w-40">
+              <div className="h-28 w-28 overflow-hidden rounded-full bg-[#0D1627] shadow-[0_0_50px_rgba(212,175,55,0.32)] ring-1 ring-[#D4AF37]/45 sm:h-40 sm:w-40">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/logos/gold-offer-generator-share.jpg?v=2"
-                  alt="Gold Offer Generator"
-                  className="h-full w-full rounded-full object-cover"
+                  src="/logos/gold-offer-generator-logo.png?v=3"
+                  alt="Gold Doré Offer Generator"
+                  className="block h-full w-full rounded-full object-cover"
                 />
               </div>
             </div>

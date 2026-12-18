@@ -1,10 +1,11 @@
-const CACHE_NAME = "gold-offer-gen-v4";
+const CACHE_NAME = "gold-offer-gen-v5";
 const PRECACHE_ASSETS = [
   "/offline.html",
-  "/manifest.webmanifest?v=2",
-  "/logos/gold-offer-generator-share.jpg?v=2",
-  "/icons/icon-192-v2.png",
-  "/icons/icon-512-v2.png",
+  "/manifest.webmanifest?v=3",
+  "/logos/gold-offer-generator-logo.png?v=3",
+  "/logos/gold-offer-generator-og.jpg?v=3",
+  "/icons/icon-192-v3.png",
+  "/icons/icon-512-v3.png",
 ];
 
 self.addEventListener("install", (event) => {

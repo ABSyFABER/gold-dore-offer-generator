@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileSignature,
   FileText,
+  Globe,
   Inbox,
   Layers,
   Lock,
@@ -28,9 +29,11 @@ import {
   getCifProcedureShortLabel,
   getQuantityScheduleSummary,
 } from "@/lib/constants";
-import type { AdminSellerRecord } from "@/lib/db";
+import type { AdminSellerRecord, AdminUserAccountRecord } from "@/lib/db";
 import type { AdminOfferDTO } from "@/lib/offers";
+import { analyzeUserLocations } from "@/lib/userAnalytics";
 import type { RefineryOption } from "./BuyerWizard";
+import { AdminUserLocationAnalytics } from "./AdminUserLocationAnalytics";
 import { OfferFormModal } from "./OfferFormModal";
 import { SellerFormModal } from "./SellerFormModal";
 
@@ -101,6 +104,7 @@ interface AdminDashboardProps {
   initialOffers: AdminOfferDTO[];
   initialLeads: AdminLeadDTO[];
   initialSellers: AdminSellerRecord[];
+  initialUsers: AdminUserAccountRecord[];
   refineries: RefineryOption[];
 }
 
@@ -108,15 +112,17 @@ export function AdminDashboard({
   initialOffers,
   initialLeads,
   initialSellers,
+  initialUsers,
   refineries,
 }: AdminDashboardProps) {
   const router = useRouter();
   const [offers, setOffers] = useState<AdminOfferDTO[]>(initialOffers);
   const [leads, setLeads] = useState<AdminLeadDTO[]>(initialLeads);
   const [sellers, setSellers] = useState<AdminSellerRecord[]>(initialSellers);
-  const [activeTab, setActiveTab] = useState<"offers" | "sellers" | "leads">(
-    "offers"
-  );
+  const [users, setUsers] = useState<AdminUserAccountRecord[]>(initialUsers);
+  const [activeTab, setActiveTab] = useState<
+    "offers" | "sellers" | "leads" | "users"
+  >("offers");
 
   // Offer filters & modal state
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -143,6 +149,11 @@ export function AdminDashboard({
     offer: AdminOfferDTO;
     message: string;
   } | null>(null);
+
+  const userLocationSummary = useMemo(
+    () => analyzeUserLocations(users),
+    [users]
+  );
 
   const stats = useMemo(() => {
     const published = offers.filter((o) => o.status === "PUBLISHED").length;
@@ -212,15 +223,17 @@ export function AdminDashboard({
   }, [leads, leadFilter]);
 
   const refreshData = async () => {
-    const [offersRes, leadsRes, sellersRes] = await Promise.all([
+    const [offersRes, leadsRes, sellersRes, usersRes] = await Promise.all([
       fetch("/api/admin/offers"),
       fetch("/api/admin/leads"),
       fetch("/api/admin/sellers"),
+      fetch("/api/admin/users"),
     ]);
     if (
       offersRes.status === 401 ||
       leadsRes.status === 401 ||
-      sellersRes.status === 401
+      sellersRes.status === 401 ||
+      usersRes.status === 401
     ) {
       router.push("/admin/login");
       return;
@@ -238,6 +251,12 @@ export function AdminDashboard({
         sellers: AdminSellerRecord[];
       };
       setSellers(sData.sellers);
+    }
+    if (usersRes.ok) {
+      const uData = (await usersRes.json()) as {
+        users: AdminUserAccountRecord[];
+      };
+      setUsers(uData.users);
     }
   };
 
@@ -428,7 +447,7 @@ export function AdminDashboard({
       </div>
 
       {/* KPI Strip */}
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard
           label={
             statusFilter === "PUBLISHED"
@@ -462,6 +481,25 @@ export function AdminDashboard({
           value={`${stats.matchRate}%`}
           sub="Leads qualifying >= 75%"
         />
+        <button
+          type="button"
+          onClick={() => setActiveTab("users")}
+          className="col-span-2 text-left transition-transform hover:-translate-y-0.5 lg:col-span-1"
+        >
+          <StatCard
+            label="User Accounts"
+            value={String(users.length)}
+            sub={
+              userLocationSummary.uniqueCountries > 0
+                ? `${userLocationSummary.uniqueCountries} ${
+                    userLocationSummary.uniqueCountries === 1
+                      ? "country"
+                      : "countries"
+                  } · View analysis →`
+                : "View location analysis →"
+            }
+          />
+        </button>
       </div>
 
       {/* Tab Switcher */}
@@ -512,6 +550,19 @@ export function AdminDashboard({
                 {stats.unmatchedLeads} unmatched
               </span>
             )}
+          </button>
+          <button
+            id="tab-users"
+            type="button"
+            onClick={() => setActiveTab("users")}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-label transition-colors ${
+              activeTab === "users"
+                ? "border border-[#D4AF37] bg-[#C5A059]/20 text-[#FFF7E4]"
+                : "border border-transparent text-[#F5EDD8]/70 hover:text-[#E6C888]"
+            }`}
+          >
+            <Globe className="h-4 w-4 text-[#D4AF37]" />
+            Users &amp; Locations ({users.length})
           </button>
         </div>
 
@@ -1356,6 +1407,9 @@ export function AdminDashboard({
           )}
         </div>
       )}
+
+      {/* TAB: USERS & LOCATIONS */}
+      {activeTab === "users" && <AdminUserLocationAnalytics users={users} />}
 
       {isModalOpen && (
         <OfferFormModal

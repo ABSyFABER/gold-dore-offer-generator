@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Calendar, ExternalLink, Lock } from "lucide-react";
-import { DEFAULT_BOOKING_URL } from "@/lib/constants";
+import {
+  DEFAULT_BOOKING_URL,
+  FABER_CONSULTING_URL,
+  TASKFORCE_WHATSAPP_URL,
+} from "@/lib/constants";
 import { InstallAppButton } from "./InstallAppButton";
-
-const FABER_CONSULTING_URL = "https://faberconsulting.buildandprotect.workers.dev/";
-const TASKFORCE_WHATSAPP_URL =
-  "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k";
 
 export function RavenSealWatermark({ className = "" }: { className?: string }) {
   return (

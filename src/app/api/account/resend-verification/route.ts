@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SITE_URL } from "@/lib/constants";
 import { getUserAccountById, updateUserVerificationToken } from "@/lib/db";
 import { sendUserEmailVerification } from "@/lib/notifications";
 import {
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     const { token, tokenHash, expiresAt } = generateEmailVerificationToken();
     await updateUserVerificationToken(user.id, tokenHash, expiresAt);
 
-    const origin = request.nextUrl?.origin || "";
+    const origin = request.nextUrl?.origin || SITE_URL;
     const verificationUrl = `${origin}/api/account/verify?token=${encodeURIComponent(token)}`;
     const emailResult = await sendUserEmailVerification({
       userId: user.id,

@@ -1,9 +1,9 @@
-const CACHE_NAME = "gold-offer-gen-v5";
+const CACHE_NAME = "gold-offer-gen-v6";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/manifest.webmanifest?v=3",
   "/logos/gold-offer-generator-logo.png?v=3",
-  "/logos/gold-offer-generator-og.jpg?v=3",
+  "/logos/gold-offer-generator-og.jpg?v=4",
   "/icons/icon-192-v3.png",
   "/icons/icon-512-v3.png",
 ];

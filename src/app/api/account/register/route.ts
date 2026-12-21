@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildDefaultAlertLabel } from "@/lib/alerts";
+import { SITE_URL } from "@/lib/constants";
 import {
   createOfferAlertPreference,
   createUserAccount,
@@ -56,6 +57,7 @@ export async function POST(request: NextRequest) {
       name: data.name,
       company: data.company ?? null,
       location: data.location,
+      city: data.city,
       whatsappNumber: data.whatsappNumber,
       verificationTokenHash: tokenHash,
       verificationTokenExpiresAt: expiresAt,
@@ -91,7 +93,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const origin = request.nextUrl?.origin || "";
+    const origin = request.nextUrl?.origin || SITE_URL;
     const verificationUrl = `${origin}/api/account/verify?token=${encodeURIComponent(token)}`;
     const emailResult = await sendUserEmailVerification({
       userId: user.id,

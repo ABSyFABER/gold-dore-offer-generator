@@ -212,6 +212,17 @@ export type OfferStatus = (typeof OFFER_STATUSES)[number];
 
 export const MATCH_THRESHOLD = 75;
 
+export const SITE_URL =
+  "https://gold-dore-offer-generator.buildandprotect.workers.dev";
+
+export const FABER_CONSULTING_URL =
+  "https://faberconsulting.buildandprotect.workers.dev/";
+
+export const TASKFORCE_WHATSAPP_URL =
+  "https://whatsapp.com/channel/0029Vb6W8BeGE56qMc1mJ21k";
+
+export const SHARE_IMAGE_URL = "/logos/gold-offer-generator-og.jpg?v=4";
+
 export const DEFAULT_BOOKING_URL =
   process.env.NEXT_PUBLIC_BOOKING_URL ||
   "https://calendar.app.google/RqKCxg4WwThiYmhk7";

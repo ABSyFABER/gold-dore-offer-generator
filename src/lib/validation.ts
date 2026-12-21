@@ -10,6 +10,7 @@ import {
   TRANSACTION_ROLES,
   type QuantitySchedulePhase,
 } from "./constants";
+import { resolveCountry } from "./countries";
 
 const INCOTERM_CODES = INCOTERMS.map((i) => i.code) as [string, ...string[]];
 const CIF_CODES = CIF_PROCEDURES.map((c) => c.code) as [string, ...string[]];
@@ -488,6 +489,26 @@ export const offerAlertPreferenceSchema = z
 
 export type OfferAlertPreferenceInput = z.infer<typeof offerAlertPreferenceSchema>;
 
+const userCountryLocationSchema = z
+  .string()
+  .transform((v) => sanitizeText(v, 160))
+  .superRefine((v, ctx) => {
+    if (!resolveCountry(v)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Please select the country you are located in.",
+      });
+    }
+  })
+  .transform((v) => resolveCountry(v)?.name ?? v);
+
+const userCitySchema = z
+  .string()
+  .transform((v) => sanitizeText(v, 120))
+  .refine((v) => v.length >= 2, {
+    message: "Please select or enter the city you are located in.",
+  });
+
 export const userRegistrationSchema = z.object({
   email: z
     .string()
@@ -511,12 +532,8 @@ export const userRegistrationSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => sanitizeOptionalText(v, 160)),
-  location: z
-    .string()
-    .transform((v) => sanitizeText(v, 160))
-    .refine((v) => v.length >= 2, {
-      message: "Please enter where you are located (city / country).",
-    }),
+  location: userCountryLocationSchema,
+  city: userCitySchema,
   whatsappNumber: z
     .string()
     .transform((v) => sanitizeText(v, 40))
@@ -556,12 +573,8 @@ export const userProfileUpdateSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => sanitizeOptionalText(v, 160)),
-  location: z
-    .string()
-    .transform((v) => sanitizeText(v, 160))
-    .refine((v) => v.length >= 2, {
-      message: "Please enter where you are located.",
-    }),
+  location: userCountryLocationSchema,
+  city: userCitySchema,
   whatsappNumber: z
     .string()
     .transform((v) => sanitizeText(v, 40))

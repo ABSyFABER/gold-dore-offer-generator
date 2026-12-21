@@ -76,6 +76,7 @@ export async function PATCH(request: NextRequest) {
       name: parsed.data.name,
       company: parsed.data.company ?? null,
       location: parsed.data.location,
+      city: parsed.data.city,
       whatsappNumber: parsed.data.whatsappNumber,
       notifyOnUnmatchedRequirements: parsed.data.notifyOnUnmatchedRequirements,
       newsletterOptIn: parsed.data.newsletterOptIn,

@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Montserrat, Playfair_Display } from "next/font/google";
+import {
+  DEFAULT_NOTIFICATION_EMAIL,
+  FABER_CONSULTING_URL,
+  SHARE_IMAGE_URL,
+  SITE_URL,
+} from "@/lib/constants";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -23,10 +29,6 @@ const inter = Inter({
   display: "swap",
 });
 
-const SITE_URL = "https://gold-dore-offer-generator.buildandprotect.workers.dev";
-const FABER_CONSULTING_URL = "https://faberconsulting.buildandprotect.workers.dev/";
-const SHARE_IMAGE_URL = "/logos/gold-offer-generator-og.jpg?v=4";
-
 const SEO_JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
@@ -41,7 +43,7 @@ const SEO_JSON_LD = {
       ],
       url: FABER_CONSULTING_URL,
       logo: `${SITE_URL}/logos/faber.png`,
-      email: "gold@absyfaberconsulting.de",
+      email: DEFAULT_NOTIFICATION_EMAIL,
     },
     {
       "@type": "WebSite",
@@ -113,9 +115,6 @@ export const metadata: Metadata = {
   ],
   creator: "A-B-Sy FABER Consulting",
   publisher: "A-B-Sy FABER Consulting",
-  alternates: {
-    canonical: "/",
-  },
   robots: {
     index: true,
     follow: true,

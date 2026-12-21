@@ -163,17 +163,20 @@ describe("Offer Alert Preferences & Subscriber Matching", () => {
     expect(draft.matched).toBe(false);
   });
 
-  it("validates user registration (name, email, location, WhatsApp, password) and alert ranges", () => {
+  it("validates user registration (name, email, country, city, WhatsApp, password) and alert ranges", () => {
     const ok = userRegistrationSchema.safeParse({
       name: "Alexander Vance",
       email: "Alex@BullionDesk.AE",
-      location: "Dubai, UAE",
+      location: "United Arab Emirates",
+      city: "Dubai",
       whatsappNumber: "+971 50 123 4567",
       password: "strong-password-123",
     });
     expect(ok.success).toBe(true);
     if (ok.success) {
       expect(ok.data.email).toBe("alex@bulliondesk.ae");
+      expect(ok.data.location).toBe("United Arab Emirates");
+      expect(ok.data.city).toBe("Dubai");
       expect(ok.data.newsletterOptIn).toBe(false);
     }
 
@@ -181,6 +184,7 @@ describe("Offer Alert Preferences & Subscriber Matching", () => {
       name: "Alexander Vance",
       email: "alex@bulliondesk.ae",
       location: "Dubai, UAE",
+      city: "Dubai",
       whatsappNumber: "+971 50 123 4567",
       password: "strong-password-123",
       newsletterOptIn: true,
@@ -194,15 +198,27 @@ describe("Offer Alert Preferences & Subscriber Matching", () => {
       name: "Alexander Vance",
       email: "alex@bulliondesk.ae",
       location: "",
+      city: "Dubai",
       whatsappNumber: "+971 50 123 4567",
       password: "strong-password-123",
     });
     expect(missingLocation.success).toBe(false);
 
+    const missingCity = userRegistrationSchema.safeParse({
+      name: "Alexander Vance",
+      email: "alex@bulliondesk.ae",
+      location: "United Arab Emirates",
+      city: "",
+      whatsappNumber: "+971 50 123 4567",
+      password: "strong-password-123",
+    });
+    expect(missingCity.success).toBe(false);
+
     const badWhatsapp = userRegistrationSchema.safeParse({
       name: "Alexander Vance",
       email: "alex@bulliondesk.ae",
-      location: "Dubai, UAE",
+      location: "United Arab Emirates",
+      city: "Dubai",
       whatsappNumber: "not-a-phone",
       password: "strong-password-123",
     });

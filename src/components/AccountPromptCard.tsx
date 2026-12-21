@@ -20,6 +20,9 @@ import {
   INCOTERMS,
   ORIGIN_COUNTRIES,
 } from "@/lib/constants";
+import { resolveCountry } from "@/lib/countries";
+import { CitySelect } from "./CitySelect";
+import { CountrySelect } from "./CountrySelect";
 
 interface PublicUserSummary {
   id: string;
@@ -27,6 +30,7 @@ interface PublicUserSummary {
   name: string;
   company: string | null;
   location: string;
+  city: string;
   whatsappNumber: string;
   emailVerified: boolean;
   notifyOnUnmatchedRequirements: boolean;
@@ -65,6 +69,7 @@ export function AccountPromptCard({
   const [email, setEmail] = useState(defaultEmail);
   const [company, setCompany] = useState(defaultCompany);
   const [location, setLocation] = useState("");
+  const [city, setCity] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState(defaultWhatsapp);
   const [password, setPassword] = useState("");
   const [notifyUnmatched, setNotifyUnmatched] = useState(true);
@@ -133,8 +138,12 @@ export function AccountPromptCard({
       setError("Please enter a valid email address.");
       return;
     }
-    if (location.trim().length < 2) {
-      setError("Please enter where you are located (city / country).");
+    if (!resolveCountry(location)) {
+      setError("Please select the country you are located in.");
+      return;
+    }
+    if (city.trim().length < 2) {
+      setError("Please select or enter the city you are located in.");
       return;
     }
     if (!/^[+\d\s().-]{6,40}$/.test(whatsappNumber.trim())) {
@@ -162,6 +171,7 @@ export function AccountPromptCard({
           email: email.trim(),
           company: company.trim() || null,
           location: location.trim(),
+          city: city.trim(),
           whatsappNumber: whatsappNumber.trim(),
           password,
           leadId,
@@ -481,16 +491,32 @@ export function AccountPromptCard({
                 className="mb-1 flex items-center gap-1 text-xs font-medium text-[#E6C888]"
               >
                 <MapPin className="h-3.5 w-3.5 text-[#C5A059]" />
-                Where Are You Located? *
+                Country of Location *
               </label>
-              <input
+              <CountrySelect
                 id="prompt-reg-location"
-                type="text"
                 required
                 value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g., Dubai, UAE / Zurich, Switzerland"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                onChange={(nextCountry) => {
+                  if (nextCountry !== location) setCity("");
+                  setLocation(nextCountry);
+                }}
+                placeholder="Select your country..."
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="prompt-reg-city"
+                className="mb-1 flex items-center gap-1 text-xs font-medium text-[#E6C888]"
+              >
+                City *
+              </label>
+              <CitySelect
+                id="prompt-reg-city"
+                country={location}
+                required
+                value={city}
+                onChange={setCity}
               />
             </div>
             <div>

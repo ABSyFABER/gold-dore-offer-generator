@@ -37,7 +37,14 @@ import type {
   OfferNotificationHistoryItem,
   PublicUserAccount,
 } from "@/lib/db";
+import {
+  getCountryFlag,
+  parseUserLocation,
+  resolveCountry,
+} from "@/lib/countries";
 import type { RefineryOption } from "./BuyerWizard";
+import { CitySelect } from "./CitySelect";
+import { CountrySelect } from "./CountrySelect";
 
 interface AccountPortalProps {
   refineries: RefineryOption[];
@@ -76,6 +83,7 @@ export function AccountPortal({
   const [authName, setAuthName] = useState("");
   const [authCompany, setAuthCompany] = useState("");
   const [authLocation, setAuthLocation] = useState("");
+  const [authCity, setAuthCity] = useState("");
   const [authWhatsapp, setAuthWhatsapp] = useState("");
   const [authNewsletterOptIn, setAuthNewsletterOptIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -112,6 +120,7 @@ export function AccountPortal({
   const [profileName, setProfileName] = useState("");
   const [profileCompany, setProfileCompany] = useState("");
   const [profileLocation, setProfileLocation] = useState("");
+  const [profileCity, setProfileCity] = useState("");
   const [profileWhatsapp, setProfileWhatsapp] = useState("");
   const [profileNotifyUnmatched, setProfileNotifyUnmatched] = useState(true);
   const [profileNewsletterOptIn, setProfileNewsletterOptIn] = useState(false);
@@ -124,13 +133,18 @@ export function AccountPortal({
       if (!res.ok) return;
       const data = (await res.json()) as AccountMeResponse;
       if (data.authenticated && data.user) {
+        const parsedLoc = parseUserLocation(
+          data.user.location,
+          data.user.city
+        );
         setUser(data.user);
         setAlerts(data.alerts ?? []);
         setLeads(data.leads ?? []);
         setNotifications(data.notifications ?? []);
         setProfileName(data.user.name);
         setProfileCompany(data.user.company ?? "");
-        setProfileLocation(data.user.location);
+        setProfileLocation(parsedLoc.country?.name ?? data.user.location);
+        setProfileCity(parsedLoc.city);
         setProfileWhatsapp(data.user.whatsappNumber);
         setProfileNotifyUnmatched(data.user.notifyOnUnmatchedRequirements);
         setProfileNewsletterOptIn(Boolean(data.user.newsletterOptIn));
@@ -161,6 +175,14 @@ export function AccountPortal({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    if (!resolveCountry(authLocation)) {
+      setAuthError("Please select the country you are located in.");
+      return;
+    }
+    if (authCity.trim().length < 2) {
+      setAuthError("Please select or enter the city you are located in.");
+      return;
+    }
     setAuthBusy(true);
     try {
       const res = await fetch("/api/account/register", {
@@ -171,6 +193,7 @@ export function AccountPortal({
           email: authEmail.trim(),
           company: authCompany.trim() || null,
           location: authLocation.trim(),
+          city: authCity.trim(),
           whatsappNumber: authWhatsapp.trim(),
           password: authPassword,
           notifyOnUnmatchedRequirements: true,
@@ -355,6 +378,16 @@ export function AccountPortal({
   const handleSaveProfile = async (
     overrideNotifyUnmatched?: boolean
   ) => {
+    if (!resolveCountry(profileLocation)) {
+      setBannerError("Please select the country you are located in.");
+      setActiveTab("profile");
+      return;
+    }
+    if (profileCity.trim().length < 2) {
+      setBannerError("Please select or enter the city you are located in.");
+      setActiveTab("profile");
+      return;
+    }
     setSavingProfile(true);
     setBannerError(null);
     try {
@@ -369,6 +402,7 @@ export function AccountPortal({
           name: profileName.trim(),
           company: profileCompany.trim() || null,
           location: profileLocation.trim(),
+          city: profileCity.trim(),
           whatsappNumber: profileWhatsapp.trim(),
           notifyOnUnmatchedRequirements: nextNotify,
           newsletterOptIn: profileNewsletterOptIn,
@@ -387,6 +421,8 @@ export function AccountPortal({
       }
       if (data.user) {
         setUser(data.user);
+        setProfileLocation(data.user.location);
+        setProfileCity(data.user.city);
         setProfileNotifyUnmatched(data.user.notifyOnUnmatchedRequirements);
         setProfileNewsletterOptIn(Boolean(data.user.newsletterOptIn));
         setBannerMessage("Account preferences saved.");
@@ -529,16 +565,32 @@ export function AccountPortal({
                     htmlFor="acc-reg-location"
                     className="mb-1 block text-xs font-medium text-[#E6C888]"
                   >
-                    Where Are You Located? *
+                    Country of Location *
                   </label>
-                  <input
+                  <CountrySelect
                     id="acc-reg-location"
-                    type="text"
                     required
                     value={authLocation}
-                    onChange={(e) => setAuthLocation(e.target.value)}
-                    placeholder="e.g., Dubai, UAE / Zurich, Switzerland"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    onChange={(nextCountry) => {
+                      if (nextCountry !== authLocation) setAuthCity("");
+                      setAuthLocation(nextCountry);
+                    }}
+                    placeholder="Select your country..."
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-reg-city"
+                    className="mb-1 block text-xs font-medium text-[#E6C888]"
+                  >
+                    City *
+                  </label>
+                  <CitySelect
+                    id="acc-reg-city"
+                    country={authLocation}
+                    required
+                    value={authCity}
+                    onChange={setAuthCity}
                   />
                 </div>
                 <div>
@@ -749,6 +801,43 @@ export function AccountPortal({
         </div>
       )}
 
+      {/* Legacy Account Location Update Prompt */}
+      {(() => {
+        const parsedLoc = parseUserLocation(user.location, user.city);
+        if (!parsedLoc.needsLocationUpdate || activeTab === "profile") {
+          return null;
+        }
+        return (
+          <div className="rounded-xl border border-[#C5A059]/45 bg-[#0A192F]/90 p-4">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D4AF37]" />
+                <div>
+                  <p className="font-label text-[10px] text-[#C5A059]">
+                    Profile Update Recommended
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#F5EDD8]/85">
+                    Please confirm your{" "}
+                    <strong className="text-[#E6C888]">
+                      Country &amp; City
+                    </strong>{" "}
+                    in Profile &amp; Details so your account uses the updated
+                    country and city directory.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab("profile")}
+                className="btn-gold-outline shrink-0 rounded-lg px-3.5 py-2 text-[11px]"
+              >
+                Confirm Country &amp; City
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Account Header Summary */}
       <div className="faber-panel rounded-2xl p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -774,9 +863,21 @@ export function AccountPortal({
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#F5EDD8]/75">
               <span>{user.email}</span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-[#C5A059]" />
-                {user.location}
+                {(() => {
+                  const parsedLoc = parseUserLocation(user.location, user.city);
+                  return parsedLoc.country ? (
+                    <>
+                      <span aria-hidden="true">
+                        {getCountryFlag(parsedLoc.country.code)}
+                      </span>
+                      <span>{parsedLoc.formatted}</span>
+                    </>
+                  ) : (
+                    user.location
+                  );
+                })()}
               </span>
               <span className="inline-flex items-center gap-1">
                 <MessageCircle className="h-3.5 w-3.5 text-[#C5A059]" />
@@ -1452,15 +1553,38 @@ export function AccountPortal({
                   htmlFor="prof-location"
                   className="mb-1 block text-xs font-medium text-[#E6C888]"
                 >
-                  Where You Are Located *
+                  Country of Location *
                 </label>
-                <input
+                <CountrySelect
                   id="prof-location"
-                  type="text"
                   required
                   value={profileLocation}
-                  onChange={(e) => setProfileLocation(e.target.value)}
-                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  onChange={(nextCountry) => {
+                    if (nextCountry !== profileLocation) setProfileCity("");
+                    setProfileLocation(nextCountry);
+                  }}
+                  placeholder="Select your country..."
+                />
+                {user.location &&
+                  user.location !== profileLocation && (
+                    <p className="mt-1 text-[11px] text-[#E6C888]/70">
+                      Previously saved as &ldquo;{user.location}&rdquo; &mdash; click Save to update to country &amp; city selection.
+                    </p>
+                  )}
+              </div>
+              <div>
+                <label
+                  htmlFor="prof-city"
+                  className="mb-1 block text-xs font-medium text-[#E6C888]"
+                >
+                  City *
+                </label>
+                <CitySelect
+                  id="prof-city"
+                  country={profileLocation}
+                  required
+                  value={profileCity}
+                  onChange={setProfileCity}
                 />
               </div>
               <div>
@@ -1479,7 +1603,7 @@ export function AccountPortal({
                   className="faber-input w-full px-3.5 py-2.5 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label
                   htmlFor="prof-company"
                   className="mb-1 block text-xs font-medium text-[#E6C888]"

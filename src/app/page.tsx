@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   FileText,
   Globe2,
@@ -10,6 +11,12 @@ import { BuyerWizard } from "@/components/BuyerWizard";
 import { countPublishedOffers, listActiveRefineries } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function HomePage() {
   const [refineries, publishedCount] = await Promise.all([

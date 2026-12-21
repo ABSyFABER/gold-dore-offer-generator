@@ -3,6 +3,7 @@ import {
   DEFAULT_BOOKING_URL,
   DEFAULT_NOTIFICATION_EMAIL,
   DEFAULT_NOTIFICATION_FROM_EMAIL,
+  SITE_URL,
 } from "./constants";
 import { evaluateOfferForSubscriber } from "./alerts";
 import {
@@ -189,7 +190,7 @@ export async function notifySubscribersForPublishedOffer(
 
     const publicOffer = toPublicOffer(offer);
     const emailConfig = getNotificationEmailConfig();
-    const baseUrl = originUrl ? originUrl.replace(/\/$/, "") : "";
+    const baseUrl = (originUrl || SITE_URL).replace(/\/$/, "");
 
     let matchedCount = 0;
     let sentCount = 0;

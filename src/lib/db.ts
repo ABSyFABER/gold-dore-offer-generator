@@ -1001,6 +1001,7 @@ export interface UserAccountRecord {
   name: string;
   company: string | null;
   location: string;
+  city: string;
   whatsappNumber: string;
   emailVerifiedAt: string | null;
   verificationTokenHash: string | null;
@@ -1018,6 +1019,7 @@ export interface PublicUserAccount {
   name: string;
   company: string | null;
   location: string;
+  city: string;
   whatsappNumber: string;
   emailVerified: boolean;
   emailVerifiedAt: string | null;
@@ -1047,7 +1049,8 @@ function mapUserAccountRow(row: Record<string, unknown>): UserAccountRecord {
     passwordHash: String(row.passwordHash),
     name: String(row.name),
     company: row.company ? String(row.company) : null,
-    location: String(row.location),
+    location: String(row.location ?? ""),
+    city: row.city ? String(row.city) : "",
     whatsappNumber: String(row.whatsappNumber),
     emailVerifiedAt: row.emailVerifiedAt ? String(row.emailVerifiedAt) : null,
     verificationTokenHash: row.verificationTokenHash
@@ -1073,6 +1076,7 @@ export function toPublicUserAccount(user: UserAccountRecord): PublicUserAccount 
     name: user.name,
     company: user.company,
     location: user.location,
+    city: user.city,
     whatsappNumber: user.whatsappNumber,
     emailVerified: Boolean(user.emailVerifiedAt),
     emailVerifiedAt: user.emailVerifiedAt,
@@ -1166,6 +1170,7 @@ export async function createUserAccount(input: {
   name: string;
   company: string | null;
   location: string;
+  city: string;
   whatsappNumber: string;
   verificationTokenHash: string;
   verificationTokenExpiresAt: string;
@@ -1182,11 +1187,11 @@ export async function createUserAccount(input: {
   await db
     .prepare(
       `INSERT INTO "UserAccount" (
-        id, email, passwordHash, name, company, location, whatsappNumber,
+        id, email, passwordHash, name, company, location, city, whatsappNumber,
         emailVerifiedAt, verificationTokenHash, verificationTokenExpiresAt,
         notifyOnUnmatchedRequirements, newsletterOptIn, newsletterOptInAt,
         createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -1195,6 +1200,7 @@ export async function createUserAccount(input: {
       input.name,
       input.company,
       input.location,
+      input.city,
       input.whatsappNumber,
       input.verificationTokenHash,
       input.verificationTokenExpiresAt,
@@ -1303,6 +1309,7 @@ export async function updateUserAccountProfile(
     name: string;
     company: string | null;
     location: string;
+    city: string;
     whatsappNumber: string;
     notifyOnUnmatchedRequirements?: boolean;
     newsletterOptIn?: boolean;
@@ -1328,7 +1335,7 @@ export async function updateUserAccountProfile(
   await db
     .prepare(
       `UPDATE "UserAccount"
-       SET name = ?, company = ?, location = ?, whatsappNumber = ?,
+       SET name = ?, company = ?, location = ?, city = ?, whatsappNumber = ?,
            notifyOnUnmatchedRequirements = ?, newsletterOptIn = ?,
            newsletterOptInAt = ?, updatedAt = ?
        WHERE id = ?`
@@ -1337,6 +1344,7 @@ export async function updateUserAccountProfile(
       input.name,
       input.company,
       input.location,
+      input.city,
       input.whatsappNumber,
       notifyFlag ? 1 : 0,
       nextNewsletterOptIn ? 1 : 0,
@@ -1655,4 +1663,64 @@ export async function listUserOfferNotifications(
     createdAt: String(row.createdAt),
   }));
 }
+
+export interface AdminUserAccountRecord {
+  id: string;
+  email: string;
+  name: string;
+  company: string | null;
+  location: string;
+  city: string;
+  whatsappNumber: string;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
+  notifyOnUnmatchedRequirements: boolean;
+  newsletterOptIn: boolean;
+  newsletterOptInAt: string | null;
+  activeAlertCount: number;
+  leadCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listAdminUserAccounts(): Promise<
+  AdminUserAccountRecord[]
+> {
+  const db = getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.company, u.location, u.city, u.whatsappNumber,
+              u.emailVerifiedAt, u.notifyOnUnmatchedRequirements,
+              u.newsletterOptIn, u.newsletterOptInAt, u.createdAt, u.updatedAt,
+              (SELECT COUNT(*) FROM "OfferAlertPreference" a
+               WHERE a.userAccountId = u.id AND a.isActive = 1) AS activeAlertCount,
+              (SELECT COUNT(*) FROM "Lead" l
+               WHERE l.userAccountId = u.id OR LOWER(l.buyerEmail) = LOWER(u.email)) AS leadCount
+       FROM "UserAccount" u
+       ORDER BY u.createdAt DESC`
+    )
+    .all<Record<string, unknown>>();
+
+  return (results ?? []).map((row) => ({
+    id: String(row.id),
+    email: String(row.email),
+    name: String(row.name),
+    company: row.company ? String(row.company) : null,
+    location: String(row.location ?? ""),
+    city: row.city ? String(row.city) : "",
+    whatsappNumber: String(row.whatsappNumber ?? ""),
+    emailVerified: Boolean(row.emailVerifiedAt),
+    emailVerifiedAt: row.emailVerifiedAt ? String(row.emailVerifiedAt) : null,
+    notifyOnUnmatchedRequirements: Boolean(row.notifyOnUnmatchedRequirements),
+    newsletterOptIn: Boolean(row.newsletterOptIn),
+    newsletterOptInAt: row.newsletterOptInAt
+      ? String(row.newsletterOptInAt)
+      : null,
+    activeAlertCount: Number(row.activeAlertCount ?? 0),
+    leadCount: Number(row.leadCount ?? 0),
+    createdAt: String(row.createdAt),
+    updatedAt: String(row.updatedAt),
+  }));
+}
+
 

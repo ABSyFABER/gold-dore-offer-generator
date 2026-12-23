@@ -395,7 +395,12 @@ export function AccountPromptCard({
       )}
 
       {mode === "login" ? (
-        <form onSubmit={handleLogin} className="space-y-4">
+        <form
+          method="post"
+          autoComplete="on"
+          onSubmit={handleLogin}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label
@@ -406,11 +411,17 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-login-email"
+                name="username"
                 type="email"
                 required
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -422,12 +433,21 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-login-password"
+                name="password"
                 type="password"
                 required
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onInput={(e) =>
+                  setPassword((e.target as HTMLInputElement).value)
+                }
                 placeholder="Enter your password"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
           </div>
@@ -449,7 +469,12 @@ export function AccountPromptCard({
           </div>
         </form>
       ) : (
-        <form onSubmit={handleRegister} className="space-y-4">
+        <form
+          method="post"
+          autoComplete="on"
+          onSubmit={handleRegister}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label
@@ -460,12 +485,14 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-reg-name"
+                name="name"
                 type="text"
                 required
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -477,12 +504,14 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-reg-email"
+                name="email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@company.com"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -529,12 +558,14 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-reg-whatsapp"
+                name="tel"
                 type="tel"
                 required
+                autoComplete="tel"
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
                 placeholder="+971 50 123 4567"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -546,11 +577,13 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-reg-company"
+                name="organization"
                 type="text"
+                autoComplete="organization"
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
                 placeholder="Company or desk name"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
             <div>
@@ -562,13 +595,15 @@ export function AccountPromptCard({
               </label>
               <input
                 id="prompt-reg-password"
+                name="new-password"
                 type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Create a secure password"
-                className="faber-input w-full px-3.5 py-2.5 text-sm"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
           </div>

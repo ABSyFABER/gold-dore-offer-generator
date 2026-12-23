@@ -1,26 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+
+    const submittedPassword = passwordInputRef.current?.value || password;
+    if (!submittedPassword) {
+      setError("Please enter the administrator password.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password: submittedPassword }),
       });
 
       const data = (await res.json()) as { error?: string };
@@ -29,8 +36,10 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.push("/admin");
-      router.refresh();
+      // Full navigation signals completed sign-in to mobile OS/browser autofill
+      // managers (including Proton Pass in installed PWAs) and loads /admin
+      // cleanly with the newly issued HttpOnly session cookie.
+      window.location.assign("/admin");
     } catch {
       setError("Unable to sign in right now. Please try again.");
     } finally {
@@ -76,6 +85,7 @@ export default function AdminLoginPage() {
 
           {error && (
             <div
+              id="admin-login-error"
               role="alert"
               className="mt-5 rounded-lg border border-red-400/50 bg-red-950/40 px-4 py-3 text-xs text-red-200"
             >
@@ -83,7 +93,29 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <form
+            method="post"
+            action="/admin/login"
+            autoComplete="on"
+            onSubmit={handleSubmit}
+            className="relative mt-6 space-y-5"
+          >
+            {/* Visually hidden username field so mobile OS autofill frameworks
+                (iOS AutoFill, Android Autofill / WebAPK, Proton Pass) recognize
+                this password-only form as a standard sign-in form. Must use
+                sr-only (not hidden/display:none or readOnly) so password
+                managers include it in form detection. */}
+            <input
+              id="admin-username"
+              type="text"
+              name="username"
+              autoComplete="username"
+              defaultValue=""
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
+            />
+
             <div>
               <label
                 htmlFor="admin-password-input"
@@ -92,16 +124,42 @@ export default function AdminLoginPage() {
                 <Lock className="h-3.5 w-3.5 text-[#C5A059]" />
                 Administrator Password
               </label>
-              <input
-                id="admin-password-input"
-                type="password"
-                required
-                autoFocus
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password"
-                className="faber-input w-full px-4 py-3 text-sm"
-              />
+              <div className="relative">
+                <input
+                  ref={passwordInputRef}
+                  id="admin-password-input"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "admin-login-error" : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onInput={(e) =>
+                    setPassword((e.target as HTMLInputElement).value)
+                  }
+                  placeholder="Enter admin password"
+                  className="faber-input w-full px-4 py-3 pr-11 text-base sm:text-sm"
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-[#F5EDD8]/55 transition-colors hover:text-[#E6C888]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <button

@@ -524,7 +524,12 @@ export function AccountPortal({
           )}
 
           {authMode === "register" ? (
-            <form onSubmit={handleRegister} className="space-y-4">
+            <form
+              method="post"
+              autoComplete="on"
+              onSubmit={handleRegister}
+              className="space-y-4"
+            >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label
@@ -535,12 +540,14 @@ export function AccountPortal({
                   </label>
                   <input
                     id="acc-reg-name"
+                    name="name"
                     type="text"
                     required
+                    autoComplete="name"
                     value={authName}
                     onChange={(e) => setAuthName(e.target.value)}
                     placeholder="e.g., Alexander Vance"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -552,12 +559,14 @@ export function AccountPortal({
                   </label>
                   <input
                     id="acc-reg-email"
+                    name="email"
                     type="email"
                     required
+                    autoComplete="email"
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -602,12 +611,14 @@ export function AccountPortal({
                   </label>
                   <input
                     id="acc-reg-whatsapp"
+                    name="tel"
                     type="tel"
                     required
+                    autoComplete="tel"
                     value={authWhatsapp}
                     onChange={(e) => setAuthWhatsapp(e.target.value)}
                     placeholder="+971 50 123 4567"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -619,11 +630,13 @@ export function AccountPortal({
                   </label>
                   <input
                     id="acc-reg-company"
+                    name="organization"
                     type="text"
+                    autoComplete="organization"
                     value={authCompany}
                     onChange={(e) => setAuthCompany(e.target.value)}
                     placeholder="Optional entity name"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
                 <div>
@@ -635,13 +648,15 @@ export function AccountPortal({
                   </label>
                   <input
                     id="acc-reg-password"
+                    name="new-password"
                     type="password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
                     placeholder="Create a secure password"
-                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
                 </div>
               </div>
@@ -679,7 +694,12 @@ export function AccountPortal({
               </button>
             </form>
           ) : (
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form
+              method="post"
+              autoComplete="on"
+              onSubmit={handleLogin}
+              className="space-y-4"
+            >
               <div>
                 <label
                   htmlFor="acc-login-email"
@@ -689,12 +709,20 @@ export function AccountPortal({
                 </label>
                 <input
                   id="acc-login-email"
+                  name="username"
                   type="email"
                   required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
+                  onInput={(e) =>
+                    setAuthEmail((e.target as HTMLInputElement).value)
+                  }
                   placeholder="name@company.com"
-                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <div>
@@ -706,12 +734,21 @@ export function AccountPortal({
                 </label>
                 <input
                   id="acc-login-password"
+                  name="password"
                   type="password"
                   required
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
+                  onInput={(e) =>
+                    setAuthPassword((e.target as HTMLInputElement).value)
+                  }
                   placeholder="Enter your password"
-                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                 />
               </div>
               <button

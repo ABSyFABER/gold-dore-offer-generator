@@ -48,6 +48,22 @@ export function sanitizeStringArray(values: string[] | undefined, maxLength = 15
   return Array.from(deduped);
 }
 
+export const optionalGmailSchema = z
+  .union([z.string(), z.null(), z.undefined()])
+  .optional()
+  .transform((val) => {
+    if (val === null || val === undefined) return null;
+    const cleaned = sanitizeText(val, 160).toLowerCase();
+    return cleaned.length > 0 ? cleaned : null;
+  })
+  .refine(
+    (val) =>
+      val === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+    {
+      message: "Please enter a valid Gmail address.",
+    }
+  );
+
 export const buyerSubmissionSchema = z
   .object({
     destination: z
@@ -81,7 +97,8 @@ export const buyerSubmissionSchema = z
     transactionRole: z.enum(TRANSACTION_ROLES).default("Buyer"),
     buyerName: z.string().min(2, "Full name is required").max(120),
     buyerCompany: z.string().min(2, "Company name is required").max(160),
-    buyerEmail: z.string().email("Please enter a valid business email").max(160),
+    buyerEmail: z.string().email("Please enter a valid corporate email").max(160),
+    buyerGmail: optionalGmailSchema,
     buyerPhone: z
       .string()
       .min(6, "Phone or WhatsApp number is required")
@@ -514,8 +531,10 @@ export const userRegistrationSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .email("Please enter a valid email address.")
+    .email("Please enter a valid corporate email address.")
     .max(160),
+  gmailAddress: optionalGmailSchema,
+  transactionRole: z.enum(TRANSACTION_ROLES).optional().default("Buyer"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters long.")
@@ -567,6 +586,8 @@ export const userProfileUpdateSchema = z.object({
     .refine((v) => v.length >= 2, {
       message: "Please enter your full name.",
     }),
+  gmailAddress: optionalGmailSchema,
+  transactionRole: z.enum(TRANSACTION_ROLES).optional(),
   company: z
     .string()
     .max(160)

@@ -17,8 +17,10 @@ import {
 } from "lucide-react";
 import {
   DESTINATIONS,
+  GMAIL_HELPER_TEXT,
   INCOTERMS,
   ORIGIN_COUNTRIES,
+  TRANSACTION_ROLE_OPTIONS,
 } from "@/lib/constants";
 import { resolveCountry } from "@/lib/countries";
 import { CitySelect } from "./CitySelect";
@@ -27,6 +29,8 @@ import { CountrySelect } from "./CountrySelect";
 interface PublicUserSummary {
   id: string;
   email: string;
+  gmailAddress?: string | null;
+  transactionRole?: string;
   name: string;
   company: string | null;
   location: string;
@@ -41,6 +45,8 @@ interface AccountPromptCardProps {
   leadId: string;
   defaultName: string;
   defaultEmail: string;
+  defaultGmail?: string;
+  defaultRole?: string;
   defaultCompany: string;
   defaultWhatsapp: string;
   defaultIncoterm?: string;
@@ -53,6 +59,8 @@ export function AccountPromptCard({
   leadId,
   defaultName,
   defaultEmail,
+  defaultGmail = "",
+  defaultRole = "Buyer",
   defaultCompany,
   defaultWhatsapp,
   defaultIncoterm,
@@ -67,6 +75,10 @@ export function AccountPromptCard({
 
   const [name, setName] = useState(defaultName);
   const [email, setEmail] = useState(defaultEmail);
+  const [gmailAddress, setGmailAddress] = useState(defaultGmail);
+  const [transactionRole, setTransactionRole] = useState(
+    defaultRole || "Buyer"
+  );
   const [company, setCompany] = useState(defaultCompany);
   const [location, setLocation] = useState("");
   const [city, setCity] = useState("");
@@ -135,7 +147,14 @@ export function AccountPromptCard({
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Please enter a valid email address.");
+      setError("Please enter a valid corporate email address.");
+      return;
+    }
+    if (
+      gmailAddress.trim() !== "" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmailAddress.trim())
+    ) {
+      setError("Please enter a valid Gmail address (or leave it blank).");
       return;
     }
     if (!resolveCountry(location)) {
@@ -169,6 +188,8 @@ export function AccountPromptCard({
         body: JSON.stringify({
           name: name.trim(),
           email: email.trim(),
+          gmailAddress: gmailAddress.trim() || null,
+          transactionRole,
           company: company.trim() || null,
           location: location.trim(),
           city: city.trim(),
@@ -500,7 +521,7 @@ export function AccountPromptCard({
                 htmlFor="prompt-reg-email"
                 className="mb-1 block text-xs font-medium text-[#E6C888]"
               >
-                Email Address (Confirmation Required) *
+                Corporate Email (Confirmation Required) *
               </label>
               <input
                 id="prompt-reg-email"
@@ -513,6 +534,47 @@ export function AccountPromptCard({
                 placeholder="name@company.com"
                 className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
               />
+            </div>
+            <div>
+              <label
+                htmlFor="prompt-reg-gmail"
+                className="mb-1 block text-xs font-medium text-[#E6C888]"
+              >
+                Gmail Address (Optional)
+              </label>
+              <input
+                id="prompt-reg-gmail"
+                name="gmailAddress"
+                type="email"
+                value={gmailAddress}
+                onChange={(e) => setGmailAddress(e.target.value)}
+                placeholder="yourname@gmail.com"
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
+              />
+              <p className="mt-1 text-[11px] leading-snug text-[#F5EDD8]/70">
+                {GMAIL_HELPER_TEXT}
+              </p>
+            </div>
+            <div>
+              <label
+                htmlFor="prompt-reg-role"
+                className="mb-1 block text-xs font-medium text-[#E6C888]"
+              >
+                Your Role *
+              </label>
+              <select
+                id="prompt-reg-role"
+                name="transactionRole"
+                value={transactionRole}
+                onChange={(e) => setTransactionRole(e.target.value)}
+                className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
+              >
+                {TRANSACTION_ROLE_OPTIONS.map((role) => (
+                  <option key={role.value} value={role.value}>
+                    {role.label} — {role.subtitle}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label

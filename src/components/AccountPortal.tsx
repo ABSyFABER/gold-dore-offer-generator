@@ -29,8 +29,10 @@ import {
   CIF_PROCEDURES,
   DEFAULT_BOOKING_URL,
   DESTINATIONS,
+  GMAIL_HELPER_TEXT,
   INCOTERMS,
   ORIGIN_COUNTRIES,
+  TRANSACTION_ROLE_OPTIONS,
   getCifProcedureShortLabel,
 } from "@/lib/constants";
 import type {
@@ -79,6 +81,8 @@ export function AccountPortal({
   // Auth forms (when signed out)
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [authEmail, setAuthEmail] = useState("");
+  const [authGmail, setAuthGmail] = useState("");
+  const [authRole, setAuthRole] = useState("Buyer");
   const [authPassword, setAuthPassword] = useState("");
   const [authName, setAuthName] = useState("");
   const [authCompany, setAuthCompany] = useState("");
@@ -118,6 +122,8 @@ export function AccountPortal({
 
   // Profile editor state
   const [profileName, setProfileName] = useState("");
+  const [profileGmail, setProfileGmail] = useState("");
+  const [profileRole, setProfileRole] = useState("Buyer");
   const [profileCompany, setProfileCompany] = useState("");
   const [profileLocation, setProfileLocation] = useState("");
   const [profileCity, setProfileCity] = useState("");
@@ -142,6 +148,8 @@ export function AccountPortal({
         setLeads(data.leads ?? []);
         setNotifications(data.notifications ?? []);
         setProfileName(data.user.name);
+        setProfileGmail(data.user.gmailAddress ?? "");
+        setProfileRole(data.user.transactionRole || "Buyer");
         setProfileCompany(data.user.company ?? "");
         setProfileLocation(parsedLoc.country?.name ?? data.user.location);
         setProfileCity(parsedLoc.city);
@@ -175,6 +183,13 @@ export function AccountPortal({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    if (
+      authGmail.trim() !== "" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authGmail.trim())
+    ) {
+      setAuthError("Please enter a valid Gmail address (or leave it blank).");
+      return;
+    }
     if (!resolveCountry(authLocation)) {
       setAuthError("Please select the country you are located in.");
       return;
@@ -191,6 +206,8 @@ export function AccountPortal({
         body: JSON.stringify({
           name: authName.trim(),
           email: authEmail.trim(),
+          gmailAddress: authGmail.trim() || null,
+          transactionRole: authRole,
           company: authCompany.trim() || null,
           location: authLocation.trim(),
           city: authCity.trim(),
@@ -378,6 +395,14 @@ export function AccountPortal({
   const handleSaveProfile = async (
     overrideNotifyUnmatched?: boolean
   ) => {
+    if (
+      profileGmail.trim() !== "" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileGmail.trim())
+    ) {
+      setBannerError("Please enter a valid Gmail address (or leave it blank).");
+      setActiveTab("profile");
+      return;
+    }
     if (!resolveCountry(profileLocation)) {
       setBannerError("Please select the country you are located in.");
       setActiveTab("profile");
@@ -400,6 +425,8 @@ export function AccountPortal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: profileName.trim(),
+          gmailAddress: profileGmail.trim() || null,
+          transactionRole: profileRole,
           company: profileCompany.trim() || null,
           location: profileLocation.trim(),
           city: profileCity.trim(),
@@ -421,6 +448,8 @@ export function AccountPortal({
       }
       if (data.user) {
         setUser(data.user);
+        setProfileGmail(data.user.gmailAddress ?? "");
+        setProfileRole(data.user.transactionRole || "Buyer");
         setProfileLocation(data.user.location);
         setProfileCity(data.user.city);
         setProfileNotifyUnmatched(data.user.notifyOnUnmatchedRequirements);
@@ -555,7 +584,7 @@ export function AccountPortal({
                     htmlFor="acc-reg-email"
                     className="mb-1 block text-xs font-medium text-[#E6C888]"
                   >
-                    Email Address (Confirmation Required) *
+                    Corporate Email (Confirmation Required) *
                   </label>
                   <input
                     id="acc-reg-email"
@@ -568,6 +597,47 @@ export function AccountPortal({
                     placeholder="name@company.com"
                     className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
                   />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="acc-reg-gmail"
+                    className="mb-1 block text-xs font-medium text-[#E6C888]"
+                  >
+                    Gmail Address (Optional)
+                  </label>
+                  <input
+                    id="acc-reg-gmail"
+                    name="gmailAddress"
+                    type="email"
+                    value={authGmail}
+                    onChange={(e) => setAuthGmail(e.target.value)}
+                    placeholder="yourname@gmail.com"
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
+                  />
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#F5EDD8]/70">
+                    {GMAIL_HELPER_TEXT}
+                  </p>
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="acc-reg-role"
+                    className="mb-1 block text-xs font-medium text-[#E6C888]"
+                  >
+                    Your Role in the Transaction *
+                  </label>
+                  <select
+                    id="acc-reg-role"
+                    name="transactionRole"
+                    value={authRole}
+                    onChange={(e) => setAuthRole(e.target.value)}
+                    className="faber-input w-full px-3.5 py-2.5 text-base sm:text-sm"
+                  >
+                    {TRANSACTION_ROLE_OPTIONS.map((role) => (
+                      <option key={role.value} value={role.value}>
+                        {role.label} — {role.subtitle}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label
@@ -1575,7 +1645,7 @@ export function AccountPortal({
                   htmlFor="prof-email"
                   className="mb-1 block text-xs font-medium text-[#E6C888]"
                 >
-                  Email Address
+                  Corporate Email Address
                 </label>
                 <input
                   id="prof-email"
@@ -1584,6 +1654,45 @@ export function AccountPortal({
                   value={user.email}
                   className="faber-input w-full cursor-not-allowed px-3.5 py-2.5 text-sm opacity-70"
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="prof-gmail"
+                  className="mb-1 block text-xs font-medium text-[#E6C888]"
+                >
+                  Gmail Address (Optional)
+                </label>
+                <input
+                  id="prof-gmail"
+                  type="email"
+                  value={profileGmail}
+                  onChange={(e) => setProfileGmail(e.target.value)}
+                  placeholder="yourname@gmail.com"
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                />
+                <p className="mt-1 text-[11px] leading-relaxed text-[#F5EDD8]/70">
+                  {GMAIL_HELPER_TEXT}
+                </p>
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="prof-role"
+                  className="mb-1 block text-xs font-medium text-[#E6C888]"
+                >
+                  Your Role in the Transaction *
+                </label>
+                <select
+                  id="prof-role"
+                  value={profileRole}
+                  onChange={(e) => setProfileRole(e.target.value)}
+                  className="faber-input w-full px-3.5 py-2.5 text-sm"
+                >
+                  {TRANSACTION_ROLE_OPTIONS.map((role) => (
+                    <option key={role.value} value={role.value}>
+                      {role.label} — {role.subtitle}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label

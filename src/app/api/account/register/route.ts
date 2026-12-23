@@ -8,7 +8,10 @@ import {
   linkLeadsToUserAccount,
   toPublicUserAccount,
 } from "@/lib/db";
-import { sendUserEmailVerification } from "@/lib/notifications";
+import {
+  sendUserEmailVerification,
+  syncNewsletterUserToGoogleContacts,
+} from "@/lib/notifications";
 import {
   USER_SESSION_COOKIE,
   createUserSessionToken,
@@ -53,6 +56,8 @@ export async function POST(request: NextRequest) {
 
     const user = await createUserAccount({
       email: data.email,
+      gmailAddress: data.gmailAddress ?? null,
+      transactionRole: data.transactionRole,
       passwordHash,
       name: data.name,
       company: data.company ?? null,
@@ -95,12 +100,20 @@ export async function POST(request: NextRequest) {
 
     const origin = request.nextUrl?.origin || SITE_URL;
     const verificationUrl = `${origin}/api/account/verify?token=${encodeURIComponent(token)}`;
-    const emailResult = await sendUserEmailVerification({
-      userId: user.id,
-      recipientName: user.name,
-      recipientEmail: user.email,
-      verificationUrl,
-    });
+    const [emailResult] = await Promise.all([
+      sendUserEmailVerification({
+        userId: user.id,
+        recipientName: user.name,
+        recipientEmail: user.email,
+        verificationUrl,
+      }),
+      user.newsletterOptIn
+        ? syncNewsletterUserToGoogleContacts(user).catch((syncErr) => {
+            console.error("Registration contacts sync error:", syncErr);
+            return null;
+          })
+        : Promise.resolve(null),
+    ]);
 
     const sessionToken = createUserSessionToken(user.id);
     const response = NextResponse.json(

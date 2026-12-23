@@ -16,6 +16,7 @@ export interface UnmatchedLeadNotificationInput {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail?: string | null;
   buyerPhone: string;
   incoterm: string;
   originCountry: string;
@@ -44,6 +45,7 @@ export interface TailoredOfferNotificationInput {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail?: string | null;
   buyerPhone: string;
   incoterm: string;
   originCountry: string;
@@ -230,7 +232,8 @@ export function buildUnmatchedLeadEmail(
     ["Role", input.transactionRole],
     ["Full Name", input.buyerName],
     ["Company / Entity", input.buyerCompany],
-    ["Email", input.buyerEmail],
+    ["Corporate Email", input.buyerEmail],
+    ...(input.buyerGmail ? [["Gmail Address", input.buyerGmail] as [string, string]] : []),
     ["Phone / WhatsApp", input.buyerPhone],
   ];
 
@@ -327,7 +330,8 @@ export function buildTailoredOfferEmail(
     ["Role", input.transactionRole],
     ["Full Name", input.buyerName],
     ["Company / Entity", input.buyerCompany],
-    ["Email", input.buyerEmail],
+    ["Corporate Email", input.buyerEmail],
+    ...(input.buyerGmail ? [["Gmail Address", input.buyerGmail] as [string, string]] : []),
     ["Phone / WhatsApp", input.buyerPhone],
   ];
 

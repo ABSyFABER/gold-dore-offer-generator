@@ -77,6 +77,7 @@ export async function POST(request: NextRequest) {
       buyerName: sanitizeText(data.buyerName, 120),
       buyerCompany: sanitizeText(data.buyerCompany, 160),
       buyerEmail: sanitizeText(data.buyerEmail, 160).toLowerCase(),
+      buyerGmail: data.buyerGmail ?? null,
       buyerPhone: sanitizeText(data.buyerPhone, 40),
     };
 
@@ -140,6 +141,7 @@ export async function POST(request: NextRequest) {
         buyerName: sanitized.buyerName,
         buyerCompany: sanitized.buyerCompany,
         buyerEmail: sanitized.buyerEmail,
+        buyerGmail: sanitized.buyerGmail,
         buyerPhone: sanitized.buyerPhone,
         incoterm: sanitized.incoterm,
         originCountry: sanitized.originCountry,

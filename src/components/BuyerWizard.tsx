@@ -92,6 +92,7 @@ interface WizardFormState {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail: string;
   buyerPhone: string;
 }
 
@@ -115,6 +116,7 @@ const INITIAL_STATE: WizardFormState = {
   buyerName: "",
   buyerCompany: "",
   buyerEmail: "",
+  buyerGmail: "",
   buyerPhone: "",
 };
 
@@ -272,7 +274,14 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.buyerEmail.trim())) {
-      setStepError("Please enter a valid business email address.");
+      setStepError("Please enter a valid corporate email address.");
+      return;
+    }
+    if (
+      form.buyerGmail.trim() !== "" &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.buyerGmail.trim())
+    ) {
+      setStepError("Please enter a valid Gmail address (or leave it blank).");
       return;
     }
     if (!/^[+\d\s().-]{6,40}$/.test(form.buyerPhone.trim())) {
@@ -316,6 +325,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
         buyerName: form.buyerName.trim(),
         buyerCompany: form.buyerCompany.trim(),
         buyerEmail: form.buyerEmail.trim(),
+        buyerGmail: form.buyerGmail.trim() || null,
         buyerPhone: form.buyerPhone.trim(),
       };
 
@@ -801,6 +811,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
               leadId={result.leadId}
               defaultName={form.buyerName}
               defaultEmail={form.buyerEmail}
+              defaultGmail={form.buyerGmail}
+              defaultRole={form.transactionRole}
               defaultCompany={form.buyerCompany}
               defaultWhatsapp={form.buyerPhone}
               defaultIncoterm={form.incoterm}
@@ -919,6 +931,8 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
           leadId={result.leadId}
           defaultName={form.buyerName}
           defaultEmail={form.buyerEmail}
+          defaultGmail={form.buyerGmail}
+          defaultRole={form.transactionRole}
           defaultCompany={form.buyerCompany}
           defaultWhatsapp={form.buyerPhone}
           defaultIncoterm={form.incoterm}
@@ -1786,7 +1800,7 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     htmlFor="buyer-email-input"
                     className="mb-1.5 block text-xs font-medium text-[#F5EDD8]/85"
                   >
-                    Business Email *
+                    Corporate / Business Email *
                   </label>
                   <input
                     id="buyer-email-input"
@@ -1814,6 +1828,26 @@ export function BuyerWizard({ refineries }: BuyerWizardProps) {
                     placeholder="+971 50 123 4567"
                     className="faber-input w-full px-3.5 py-2.5 text-sm"
                   />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="buyer-gmail-input"
+                    className="mb-1.5 block text-xs font-medium text-[#E6C888]"
+                  >
+                    Gmail Address (Optional)
+                  </label>
+                  <input
+                    id="buyer-gmail-input"
+                    type="email"
+                    value={form.buyerGmail}
+                    onChange={(e) => updateField("buyerGmail", e.target.value)}
+                    placeholder="yourname@gmail.com"
+                    className="faber-input w-full px-3.5 py-2.5 text-sm"
+                  />
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#F5EDD8]/70">
+                    We use your Gmail address to schedule Google Meets and share
+                    Google Sheets and Google Docs.
+                  </p>
                 </div>
               </div>
             </div>

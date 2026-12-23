@@ -7,9 +7,18 @@ import {
 } from "./constants";
 import { evaluateOfferForSubscriber } from "./alerts";
 import {
+  listNewsletterOptInUsers,
   listVerifiedSubscribersForOffer,
   recordOfferNotificationLog,
+  recordUserContactsSyncResult,
+  type UserAccountRecord,
 } from "./db";
+import {
+  buildNewsletterContactPayload,
+  pushNewsletterContactsToGoogle,
+  type ContactsSyncBatchResult,
+  type ContactsSyncConfig,
+} from "./contactsSync";
 import {
   sendAccountVerificationEmail,
   sendMatchingOfferAlertEmail,
@@ -298,4 +307,139 @@ export async function notifySubscribersForPublishedOffer(
     return { matchedCount: 0, sentCount: 0, failedCount: 0 };
   }
 }
+
+export function getGoogleContactsSyncConfig(): ContactsSyncConfig {
+  return {
+    webhookUrl: readEnvVar("GOOGLE_CONTACTS_WEBHOOK_URL"),
+    webhookSecret: readEnvVar("GOOGLE_CONTACTS_WEBHOOK_SECRET"),
+  };
+}
+
+export async function syncNewsletterUserToGoogleContacts(
+  user: UserAccountRecord
+): Promise<ContactsSyncBatchResult> {
+  if (!user.newsletterOptIn) {
+    return {
+      status: "skipped",
+      reason: "User has not opted in to the newsletter.",
+    };
+  }
+
+  const payload = buildNewsletterContactPayload(user);
+  const result = await pushNewsletterContactsToGoogle(
+    [payload],
+    getGoogleContactsSyncConfig()
+  );
+
+  if (result.status === "synced") {
+    const item = result.results[0];
+    await recordUserContactsSyncResult(user.id, {
+      status: item?.status === "FAILED" ? "FAILED" : "SYNCED",
+      resourceName: item?.resourceName ?? null,
+      error: item?.error ?? null,
+    });
+    console.info(
+      JSON.stringify({
+        event: "newsletter_contact_synced",
+        userId: user.id,
+        status: item?.status ?? "SYNCED",
+        resourceName: item?.resourceName ?? null,
+      })
+    );
+  } else if (result.status === "skipped") {
+    await recordUserContactsSyncResult(user.id, {
+      status: "PENDING",
+      error: result.reason,
+    });
+    console.warn(
+      JSON.stringify({
+        event: "newsletter_contact_sync_skipped",
+        userId: user.id,
+        reason: result.reason,
+      })
+    );
+  } else {
+    await recordUserContactsSyncResult(user.id, {
+      status: "FAILED",
+      error: result.error,
+    });
+    console.error(
+      JSON.stringify({
+        event: "newsletter_contact_sync_failed",
+        userId: user.id,
+        httpStatus: result.httpStatus ?? null,
+        error: result.error,
+      })
+    );
+  }
+
+  return result;
+}
+
+export async function syncAllNewsletterUsersToGoogleContacts(): Promise<{
+  totalNewsletterUsers: number;
+  status: ContactsSyncBatchResult["status"];
+  syncedCount: number;
+  failedCount: number;
+  reason?: string;
+  error?: string;
+}> {
+  const users = await listNewsletterOptInUsers();
+  if (users.length === 0) {
+    return {
+      totalNewsletterUsers: 0,
+      status: "synced",
+      syncedCount: 0,
+      failedCount: 0,
+    };
+  }
+
+  const payloads = users.map(buildNewsletterContactPayload);
+  const result = await pushNewsletterContactsToGoogle(
+    payloads,
+    getGoogleContactsSyncConfig()
+  );
+
+  if (result.status === "synced") {
+    for (const outcome of result.results) {
+      await recordUserContactsSyncResult(outcome.userId, {
+        status: outcome.status,
+        resourceName: outcome.resourceName ?? null,
+        error: outcome.error ?? null,
+      });
+    }
+    return {
+      totalNewsletterUsers: users.length,
+      status: "synced",
+      syncedCount: result.syncedCount,
+      failedCount: result.failedCount,
+    };
+  }
+
+  if (result.status === "skipped") {
+    return {
+      totalNewsletterUsers: users.length,
+      status: "skipped",
+      syncedCount: 0,
+      failedCount: 0,
+      reason: result.reason,
+    };
+  }
+
+  for (const user of users) {
+    await recordUserContactsSyncResult(user.id, {
+      status: "FAILED",
+      error: result.error,
+    });
+  }
+
+  return {
+    totalNewsletterUsers: users.length,
+    status: "failed",
+    syncedCount: 0,
+    failedCount: users.length,
+    error: result.error,
+  };
+}
+
 

@@ -98,6 +98,7 @@ export async function POST(request: NextRequest) {
         buyerName: lead.buyerName,
         buyerCompany: lead.buyerCompany,
         buyerEmail: lead.buyerEmail,
+        buyerGmail: lead.buyerGmail,
         buyerPhone: lead.buyerPhone,
         incoterm: lead.incoterm,
         originCountry: lead.originCountry,

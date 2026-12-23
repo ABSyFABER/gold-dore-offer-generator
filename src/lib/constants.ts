@@ -455,3 +455,9 @@ export function getQuantityScheduleSummary(input: {
     compactSummary: parts.join(" · "),
   };
 }
+
+export const GMAIL_HELPER_TEXT =
+  "We use your Gmail address to schedule Google Meets and share Google Sheets and Google Docs.";
+
+export const NEWSLETTER_CONTACT_NOTE = "Send me A-B-Sy newsletter";
+

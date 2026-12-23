@@ -78,6 +78,7 @@ export interface LeadWritePayload {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail?: string | null;
   buyerPhone: string;
   destination: string;
   customDestination: string | null;
@@ -139,6 +140,7 @@ export interface AdminLeadRecord {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail: string | null;
   buyerPhone: string;
   destination: string;
   customDestination: string | null;
@@ -438,6 +440,7 @@ export interface LeadSummaryRecord {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail: string | null;
   buyerPhone: string;
   originCountry: string;
   destination: string;
@@ -453,7 +456,7 @@ export async function getLeadSummaryById(
   const db = getDb();
   const row = await db
     .prepare(
-      `SELECT id, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
+      `SELECT id, transactionRole, buyerName, buyerCompany, buyerEmail, buyerGmail, buyerPhone,
               originCountry, destination, customDestination, incoterm,
               bestMatchScore, isUnmatched
        FROM "Lead" WHERE id = ?`
@@ -467,6 +470,7 @@ export async function getLeadSummaryById(
     buyerName: String(row.buyerName),
     buyerCompany: String(row.buyerCompany),
     buyerEmail: String(row.buyerEmail),
+    buyerGmail: row.buyerGmail ? String(row.buyerGmail) : null,
     buyerPhone: String(row.buyerPhone),
     originCountry: String(row.originCountry),
     destination: String(row.destination),
@@ -519,12 +523,12 @@ export async function createLeadWithScores(
     db
       .prepare(
         `INSERT INTO "Lead" (
-          id, userAccountId, transactionRole, buyerName, buyerCompany, buyerEmail, buyerPhone,
+          id, userAccountId, transactionRole, buyerName, buyerCompany, buyerEmail, buyerGmail, buyerPhone,
           destination, customDestination, originCountry, incoterm,
           fcaRefinery, cifProcedure, fobExwPaymentPref,
           quantityKg, priceBasisNote, purityExpectation, timeline, remarks,
           bestMatchScore, isUnmatched, bestOfferId, createdAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         leadId,
@@ -533,6 +537,7 @@ export async function createLeadWithScores(
         lead.buyerName,
         lead.buyerCompany,
         lead.buyerEmail,
+        lead.buyerGmail ?? null,
         lead.buyerPhone,
         lead.destination,
         lead.customDestination,
@@ -706,6 +711,7 @@ export async function listAdminLeads(): Promise<AdminLeadRecord[]> {
     buyerName: String(l.buyerName),
     buyerCompany: String(l.buyerCompany),
     buyerEmail: String(l.buyerEmail),
+    buyerGmail: l.buyerGmail ? String(l.buyerGmail) : null,
     buyerPhone: String(l.buyerPhone),
     destination: String(l.destination),
     customDestination: l.customDestination ? String(l.customDestination) : null,
@@ -997,6 +1003,8 @@ export async function deleteOfferProcedurePdf(offerId: string): Promise<void> {
 export interface UserAccountRecord {
   id: string;
   email: string;
+  gmailAddress: string | null;
+  transactionRole: string;
   passwordHash: string;
   name: string;
   company: string | null;
@@ -1009,6 +1017,10 @@ export interface UserAccountRecord {
   notifyOnUnmatchedRequirements: boolean;
   newsletterOptIn: boolean;
   newsletterOptInAt: string | null;
+  contactsSyncedAt: string | null;
+  contactsSyncStatus: string | null;
+  contactsSyncError: string | null;
+  googleContactResourceName: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1016,6 +1028,8 @@ export interface UserAccountRecord {
 export interface PublicUserAccount {
   id: string;
   email: string;
+  gmailAddress: string | null;
+  transactionRole: string;
   name: string;
   company: string | null;
   location: string;
@@ -1046,6 +1060,8 @@ function mapUserAccountRow(row: Record<string, unknown>): UserAccountRecord {
   return {
     id: String(row.id),
     email: String(row.email),
+    gmailAddress: row.gmailAddress ? String(row.gmailAddress) : null,
+    transactionRole: row.transactionRole ? String(row.transactionRole) : "Buyer",
     passwordHash: String(row.passwordHash),
     name: String(row.name),
     company: row.company ? String(row.company) : null,
@@ -1064,6 +1080,16 @@ function mapUserAccountRow(row: Record<string, unknown>): UserAccountRecord {
     newsletterOptInAt: row.newsletterOptInAt
       ? String(row.newsletterOptInAt)
       : null,
+    contactsSyncedAt: row.contactsSyncedAt ? String(row.contactsSyncedAt) : null,
+    contactsSyncStatus: row.contactsSyncStatus
+      ? String(row.contactsSyncStatus)
+      : null,
+    contactsSyncError: row.contactsSyncError
+      ? String(row.contactsSyncError)
+      : null,
+    googleContactResourceName: row.googleContactResourceName
+      ? String(row.googleContactResourceName)
+      : null,
     createdAt: String(row.createdAt),
     updatedAt: String(row.updatedAt),
   };
@@ -1073,6 +1099,8 @@ export function toPublicUserAccount(user: UserAccountRecord): PublicUserAccount 
   return {
     id: user.id,
     email: user.email,
+    gmailAddress: user.gmailAddress,
+    transactionRole: user.transactionRole,
     name: user.name,
     company: user.company,
     location: user.location,
@@ -1166,6 +1194,8 @@ export async function getUserAccountById(
 
 export async function createUserAccount(input: {
   email: string;
+  gmailAddress?: string | null;
+  transactionRole?: string;
   passwordHash: string;
   name: string;
   company: string | null;
@@ -1181,21 +1211,27 @@ export async function createUserAccount(input: {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const normalizedEmail = input.email.trim().toLowerCase();
+  const normalizedGmail = input.gmailAddress
+    ? input.gmailAddress.trim().toLowerCase()
+    : null;
+  const role = input.transactionRole?.trim() || "Buyer";
   const newsletterOptIn = Boolean(input.newsletterOptIn);
   const newsletterOptInAt = newsletterOptIn ? now : null;
 
   await db
     .prepare(
       `INSERT INTO "UserAccount" (
-        id, email, passwordHash, name, company, location, city, whatsappNumber,
+        id, email, gmailAddress, transactionRole, passwordHash, name, company, location, city, whatsappNumber,
         emailVerifiedAt, verificationTokenHash, verificationTokenExpiresAt,
         notifyOnUnmatchedRequirements, newsletterOptIn, newsletterOptInAt,
         createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
       normalizedEmail,
+      normalizedGmail,
+      role,
       input.passwordHash,
       input.name,
       input.company,
@@ -1307,6 +1343,8 @@ export async function updateUserAccountProfile(
   userId: string,
   input: {
     name: string;
+    gmailAddress?: string | null;
+    transactionRole?: string;
     company: string | null;
     location: string;
     city: string;
@@ -1320,6 +1358,13 @@ export async function updateUserAccountProfile(
   if (!existing) return null;
 
   const now = new Date().toISOString();
+  const nextGmail =
+    input.gmailAddress !== undefined
+      ? input.gmailAddress
+        ? input.gmailAddress.trim().toLowerCase()
+        : null
+      : existing.gmailAddress;
+  const nextRole = input.transactionRole?.trim() || existing.transactionRole || "Buyer";
   const notifyFlag =
     typeof input.notifyOnUnmatchedRequirements === "boolean"
       ? input.notifyOnUnmatchedRequirements
@@ -1335,13 +1380,15 @@ export async function updateUserAccountProfile(
   await db
     .prepare(
       `UPDATE "UserAccount"
-       SET name = ?, company = ?, location = ?, city = ?, whatsappNumber = ?,
+       SET name = ?, gmailAddress = ?, transactionRole = ?, company = ?, location = ?, city = ?, whatsappNumber = ?,
            notifyOnUnmatchedRequirements = ?, newsletterOptIn = ?,
            newsletterOptInAt = ?, updatedAt = ?
        WHERE id = ?`
     )
     .bind(
       input.name,
+      nextGmail,
+      nextRole,
       input.company,
       input.location,
       input.city,
@@ -1667,6 +1714,8 @@ export async function listUserOfferNotifications(
 export interface AdminUserAccountRecord {
   id: string;
   email: string;
+  gmailAddress: string | null;
+  transactionRole: string;
   name: string;
   company: string | null;
   location: string;
@@ -1677,6 +1726,10 @@ export interface AdminUserAccountRecord {
   notifyOnUnmatchedRequirements: boolean;
   newsletterOptIn: boolean;
   newsletterOptInAt: string | null;
+  contactsSyncedAt: string | null;
+  contactsSyncStatus: string | null;
+  contactsSyncError: string | null;
+  googleContactResourceName: string | null;
   activeAlertCount: number;
   leadCount: number;
   createdAt: string;
@@ -1689,9 +1742,12 @@ export async function listAdminUserAccounts(): Promise<
   const db = getDb();
   const { results } = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.company, u.location, u.city, u.whatsappNumber,
+      `SELECT u.id, u.email, u.gmailAddress, u.transactionRole, u.name, u.company,
+              u.location, u.city, u.whatsappNumber,
               u.emailVerifiedAt, u.notifyOnUnmatchedRequirements,
-              u.newsletterOptIn, u.newsletterOptInAt, u.createdAt, u.updatedAt,
+              u.newsletterOptIn, u.newsletterOptInAt,
+              u.contactsSyncedAt, u.contactsSyncStatus, u.contactsSyncError,
+              u.googleContactResourceName, u.createdAt, u.updatedAt,
               (SELECT COUNT(*) FROM "OfferAlertPreference" a
                WHERE a.userAccountId = u.id AND a.isActive = 1) AS activeAlertCount,
               (SELECT COUNT(*) FROM "Lead" l
@@ -1704,6 +1760,8 @@ export async function listAdminUserAccounts(): Promise<
   return (results ?? []).map((row) => ({
     id: String(row.id),
     email: String(row.email),
+    gmailAddress: row.gmailAddress ? String(row.gmailAddress) : null,
+    transactionRole: row.transactionRole ? String(row.transactionRole) : "Buyer",
     name: String(row.name),
     company: row.company ? String(row.company) : null,
     location: String(row.location ?? ""),
@@ -1716,11 +1774,70 @@ export async function listAdminUserAccounts(): Promise<
     newsletterOptInAt: row.newsletterOptInAt
       ? String(row.newsletterOptInAt)
       : null,
+    contactsSyncedAt: row.contactsSyncedAt ? String(row.contactsSyncedAt) : null,
+    contactsSyncStatus: row.contactsSyncStatus
+      ? String(row.contactsSyncStatus)
+      : null,
+    contactsSyncError: row.contactsSyncError
+      ? String(row.contactsSyncError)
+      : null,
+    googleContactResourceName: row.googleContactResourceName
+      ? String(row.googleContactResourceName)
+      : null,
     activeAlertCount: Number(row.activeAlertCount ?? 0),
     leadCount: Number(row.leadCount ?? 0),
     createdAt: String(row.createdAt),
     updatedAt: String(row.updatedAt),
   }));
 }
+
+export async function listNewsletterOptInUsers(): Promise<UserAccountRecord[]> {
+  const db = getDb();
+  const { results } = await db
+    .prepare(
+      `SELECT u.*
+       FROM "UserAccount" u
+       WHERE u.newsletterOptIn = 1
+       ORDER BY COALESCE(u.newsletterOptInAt, u.createdAt) DESC`
+    )
+    .all<Record<string, unknown>>();
+  return (results ?? []).map(mapUserAccountRow);
+}
+
+export async function recordUserContactsSyncResult(
+  userId: string,
+  input: {
+    status: "SYNCED" | "FAILED" | "PENDING";
+    resourceName?: string | null;
+    error?: string | null;
+    syncedAt?: string | null;
+  }
+): Promise<void> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const syncedAt =
+    input.status === "SYNCED" ? (input.syncedAt ?? now) : null;
+
+  await db
+    .prepare(
+      `UPDATE "UserAccount"
+       SET contactsSyncStatus = ?,
+           contactsSyncedAt = COALESCE(?, contactsSyncedAt),
+           contactsSyncError = ?,
+           googleContactResourceName = COALESCE(?, googleContactResourceName),
+           updatedAt = ?
+       WHERE id = ?`
+    )
+    .bind(
+      input.status,
+      syncedAt,
+      input.status === "SYNCED" ? null : (input.error ?? null),
+      input.resourceName ?? null,
+      now,
+      userId
+    )
+    .run();
+}
+
 
 

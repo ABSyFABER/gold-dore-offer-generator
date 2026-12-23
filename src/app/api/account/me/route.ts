@@ -7,6 +7,7 @@ import {
   toPublicUserAccount,
   updateUserAccountProfile,
 } from "@/lib/db";
+import { syncNewsletterUserToGoogleContacts } from "@/lib/notifications";
 import { getAuthenticatedUserId } from "@/lib/userAuth";
 import { userProfileUpdateSchema } from "@/lib/validation";
 
@@ -74,6 +75,8 @@ export async function PATCH(request: NextRequest) {
 
     const updated = await updateUserAccountProfile(userId, {
       name: parsed.data.name,
+      gmailAddress: parsed.data.gmailAddress,
+      transactionRole: parsed.data.transactionRole,
       company: parsed.data.company ?? null,
       location: parsed.data.location,
       city: parsed.data.city,
@@ -84,6 +87,12 @@ export async function PATCH(request: NextRequest) {
 
     if (!updated) {
       return NextResponse.json({ error: "Account not found" }, { status: 404 });
+    }
+
+    if (updated.newsletterOptIn) {
+      await syncNewsletterUserToGoogleContacts(updated).catch((syncErr) => {
+        console.error("Profile update contacts sync error:", syncErr);
+      });
     }
 
     return NextResponse.json({

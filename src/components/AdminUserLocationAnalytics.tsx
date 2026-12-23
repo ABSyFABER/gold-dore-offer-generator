@@ -2,18 +2,25 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   BellRing,
   CheckCircle2,
   Clock,
   Download,
   Globe,
+  Loader2,
   Mail,
   MapPin,
   MessageCircle,
+  RefreshCw,
   Search,
   Users,
   X,
 } from "lucide-react";
+import {
+  buildNewsletterContactPayload,
+  NEWSLETTER_CONTACT_NOTE,
+} from "@/lib/contactsSync";
 import { getCountryFlag } from "@/lib/countries";
 import type { AdminUserAccountRecord } from "@/lib/db";
 import {
@@ -24,6 +31,7 @@ import {
 
 interface AdminUserLocationAnalyticsProps {
   users: AdminUserAccountRecord[];
+  onRefreshUsers?: () => Promise<void>;
 }
 
 const REGION_COLORS: Record<
@@ -87,6 +95,7 @@ function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
 
 export function AdminUserLocationAnalytics({
   users,
+  onRefreshUsers,
 }: AdminUserLocationAnalyticsProps) {
   const [selectedRegion, setSelectedRegion] =
     useState<AnalyticsRegionLabel | null>(null);
@@ -97,6 +106,11 @@ export function AdminUserLocationAnalytics({
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "VERIFIED" | "PENDING" | "NEWSLETTER"
   >("ALL");
+  const [syncingContacts, setSyncingContacts] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<{
+    kind: "success" | "warn" | "error";
+    message: string;
+  } | null>(null);
 
   const analysis = useMemo(() => analyzeUserLocations(users), [users]);
 
@@ -148,6 +162,8 @@ export function AdminUserLocationAnalytics({
       return (
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
+        (u.gmailAddress ?? "").toLowerCase().includes(q) ||
+        (u.transactionRole ?? "").toLowerCase().includes(q) ||
         (u.company ?? "").toLowerCase().includes(q) ||
         u.location.toLowerCase().includes(q) ||
         u.geo.country.toLowerCase().includes(q) ||
@@ -195,6 +211,64 @@ export function AdminUserLocationAnalytics({
     setSelectedCity(null);
   };
 
+  const handleSyncNewsletterContacts = async () => {
+    setSyncingContacts(true);
+    setSyncFeedback(null);
+    try {
+      const res = await fetch("/api/admin/contacts-sync", { method: "POST" });
+      const data = (await res.json()) as {
+        totalNewsletterUsers?: number;
+        status?: "synced" | "skipped" | "failed";
+        syncedCount?: number;
+        failedCount?: number;
+        reason?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setSyncFeedback({
+          kind: "error",
+          message: data.error || "Unable to sync newsletter contacts.",
+        });
+        return;
+      }
+      if (data.status === "skipped") {
+        setSyncFeedback({
+          kind: "warn",
+          message:
+            data.reason ||
+            "Google Contacts webhook is not configured yet. Deploy the Apps Script web app and set GOOGLE_CONTACTS_WEBHOOK_URL, or use Google Contacts CSV export.",
+        });
+      } else if (data.status === "failed") {
+        setSyncFeedback({
+          kind: "error",
+          message: data.error || "Sync failed while contacting Google Apps Script.",
+        });
+      } else {
+        setSyncFeedback({
+          kind: "success",
+          message:
+            (data.totalNewsletterUsers ?? 0) === 0
+              ? "No newsletter opt-in users to sync yet."
+              : `Synced ${data.syncedCount ?? 0} of ${data.totalNewsletterUsers ?? 0} newsletter subscriber(s) to the Contacts Cleanup sheet & Google Contacts${
+                  (data.failedCount ?? 0) > 0
+                    ? ` (${data.failedCount} failed)`
+                    : ""
+                }.`,
+        });
+      }
+      if (onRefreshUsers) {
+        await onRefreshUsers();
+      }
+    } catch {
+      setSyncFeedback({
+        kind: "error",
+        message: "Network error while syncing newsletter contacts.",
+      });
+    } finally {
+      setSyncingContacts(false);
+    }
+  };
+
   const exportCountryAnalysisCsv = () => {
     const today = new Date().toISOString().slice(0, 10);
     downloadCsv(
@@ -234,7 +308,9 @@ export function AdminUserLocationAnalytics({
       `FABER-User-Accounts-${today}.csv`,
       [
         "Name",
-        "Email",
+        "Role",
+        "Corporate Email",
+        "Gmail Address",
         "Company",
         "Country",
         "City",
@@ -243,13 +319,16 @@ export function AdminUserLocationAnalytics({
         "WhatsApp",
         "Email Verified",
         "Newsletter Opt-In",
+        "Contacts Sync Status",
         "Active Alerts",
         "Linked Leads",
         "Registered At",
       ],
       filteredUsers.map((u) => [
         u.name,
+        u.transactionRole || "Buyer",
         u.email,
+        u.gmailAddress ?? "",
         u.company ?? "",
         u.geo.country,
         u.geo.city,
@@ -258,10 +337,47 @@ export function AdminUserLocationAnalytics({
         u.whatsappNumber,
         u.emailVerified ? "Yes" : "No",
         u.newsletterOptIn ? "Yes" : "No",
+        u.contactsSyncStatus ?? "",
         u.activeAlertCount,
         u.leadCount,
         u.createdAt,
       ])
+    );
+  };
+
+  const exportGoogleContactsCsv = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const newsletterUsers = users.filter((u) => u.newsletterOptIn);
+    const rows = newsletterUsers.map((u) => {
+      const payload = buildNewsletterContactPayload(u);
+      return [
+        payload.firstName,
+        payload.lastName,
+        payload.workEmail ? "Work" : "",
+        payload.workEmail ?? "",
+        payload.gmailEmail ? "Gmail" : "",
+        payload.gmailEmail ?? "",
+        payload.whatsapp ? "WhatsApp" : "",
+        payload.whatsapp,
+        payload.company ?? "",
+        NEWSLETTER_CONTACT_NOTE,
+      ];
+    });
+    downloadCsv(
+      `FABER-Newsletter-Google-Contacts-${today}.csv`,
+      [
+        "First Name",
+        "Last Name",
+        "E-mail 1 - Type",
+        "E-mail 1 - Value",
+        "E-mail 2 - Type",
+        "E-mail 2 - Value",
+        "Phone 1 - Type",
+        "Phone 1 - Value",
+        "Organization 1 - Name",
+        "Notes",
+      ],
+      rows
     );
   };
 
@@ -296,6 +412,28 @@ export function AdminUserLocationAnalytics({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={syncingContacts || analysis.newsletterOptInUsers === 0}
+            onClick={handleSyncNewsletterContacts}
+            className="btn-gold-primary inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs disabled:opacity-50"
+          >
+            {syncingContacts ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            Sync Newsletter to Google Contacts ({analysis.newsletterOptInUsers})
+          </button>
+          <button
+            type="button"
+            disabled={analysis.newsletterOptInUsers === 0}
+            onClick={exportGoogleContactsCsv}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#C5A059]/35 bg-[#0A192F] px-3 py-2 text-xs text-[#E6C888] transition-colors hover:border-[#D4AF37] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Google Contacts CSV
+          </button>
+          <button
+            type="button"
             onClick={exportCountryAnalysisCsv}
             className="inline-flex items-center gap-1.5 rounded-md border border-[#C5A059]/35 bg-[#0A192F] px-3 py-2 text-xs text-[#E6C888] transition-colors hover:border-[#D4AF37]"
           >
@@ -312,6 +450,34 @@ export function AdminUserLocationAnalytics({
           </button>
         </div>
       </div>
+
+      {syncFeedback && (
+        <div
+          role="status"
+          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
+            syncFeedback.kind === "success"
+              ? "border-emerald-400/45 bg-emerald-950/35 text-emerald-200"
+              : syncFeedback.kind === "warn"
+                ? "border-amber-400/50 bg-amber-950/40 text-amber-200"
+                : "border-red-400/50 bg-red-950/40 text-red-200"
+          }`}
+        >
+          {syncFeedback.kind === "success" ? (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          ) : (
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          )}
+          <span className="flex-1">{syncFeedback.message}</span>
+          <button
+            type="button"
+            onClick={() => setSyncFeedback(null)}
+            aria-label="Dismiss sync notice"
+            className="opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Geographic KPI Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -774,6 +940,9 @@ export function AdminUserLocationAnalytics({
                         <span className="font-heading text-base font-semibold text-[#F5EDD8]">
                           {user.name}
                         </span>
+                        <span className="rounded-full border border-[#C5A059]/35 bg-[#0A192F] px-2 py-0.5 text-[10px] text-[#E6C888]">
+                          {user.transactionRole || "Buyer"}
+                        </span>
                         {user.company && (
                           <span className="text-xs text-[#E6C888]/85">
                             &middot; {user.company}
@@ -793,6 +962,25 @@ export function AdminUserLocationAnalytics({
                         {user.newsletterOptIn && (
                           <span className="rounded-full border border-[#C5A059]/45 bg-[#C5A059]/15 px-2 py-0.5 text-[10px] text-[#E6C888]">
                             Newsletter
+                          </span>
+                        )}
+                        {user.newsletterOptIn && user.contactsSyncStatus && (
+                          <span
+                            title={
+                              user.contactsSyncError ||
+                              (user.contactsSyncedAt
+                                ? `Synced ${new Date(user.contactsSyncedAt).toLocaleString("en-GB")}`
+                                : undefined)
+                            }
+                            className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                              user.contactsSyncStatus === "SYNCED"
+                                ? "border-sky-400/40 bg-sky-500/15 text-sky-200"
+                                : user.contactsSyncStatus === "FAILED"
+                                  ? "border-red-400/40 bg-red-500/15 text-red-200"
+                                  : "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                            }`}
+                          >
+                            Contacts: {user.contactsSyncStatus}
                           </span>
                         )}
                       </div>
@@ -819,6 +1007,14 @@ export function AdminUserLocationAnalytics({
                           <Mail className="h-3 w-3 text-[#C5A059]/80" />
                           {user.email}
                         </span>
+                        {user.gmailAddress &&
+                          user.gmailAddress.toLowerCase() !==
+                            user.email.toLowerCase() && (
+                            <span className="inline-flex items-center gap-1 break-all text-sky-200/90">
+                              <Mail className="h-3 w-3 text-sky-300/80" />
+                              Gmail: {user.gmailAddress}
+                            </span>
+                          )}
                         <span className="inline-flex items-center gap-1">
                           <MessageCircle className="h-3 w-3 text-[#C5A059]/80" />
                           {user.whatsappNumber}

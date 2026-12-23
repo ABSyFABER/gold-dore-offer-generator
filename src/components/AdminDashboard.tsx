@@ -59,6 +59,7 @@ export interface AdminLeadDTO {
   buyerName: string;
   buyerCompany: string;
   buyerEmail: string;
+  buyerGmail?: string | null;
   buyerPhone: string;
   destination: string;
   customDestination: string | null;
@@ -1027,7 +1028,9 @@ export function AdminDashboard({
                         </div>
 
                         <p className="text-xs text-[#F5EDD8]/70">
-                          {lead.buyerEmail} &middot; {lead.buyerPhone} &middot;{" "}
+                          {lead.buyerEmail}
+                          {lead.buyerGmail ? ` · Gmail: ${lead.buyerGmail}` : ""}{" "}
+                          &middot; {lead.buyerPhone} &middot;{" "}
                           {new Date(lead.createdAt).toLocaleString("en-GB")}
                         </p>
 
@@ -1409,7 +1412,12 @@ export function AdminDashboard({
       )}
 
       {/* TAB: USERS & LOCATIONS */}
-      {activeTab === "users" && <AdminUserLocationAnalytics users={users} />}
+      {activeTab === "users" && (
+        <AdminUserLocationAnalytics
+          users={users}
+          onRefreshUsers={refreshData}
+        />
+      )}
 
       {isModalOpen && (
         <OfferFormModal
